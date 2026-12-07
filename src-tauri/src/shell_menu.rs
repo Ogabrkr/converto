@@ -1,0 +1,141 @@
+//! Menu do botão direito no Explorer (menu clássico / "Mostrar mais opções").
+//! Tudo em HKCU\Software\Classes — não precisa de administrador.
+
+use crate::formats::{self, Category};
+use winreg::enums::HKEY_CURRENT_USER;
+use winreg::RegKey;
+
+const CLASSES: &str = r"Software\Classes";
+const VERB: &str = "Converto";
+/// nome antigo do app: limpamos ao registrar
+const LEGACY_VERB: &str = "Transmuta";
+
+fn menu_key(cat: Category) -> String {
+    format!("Converto.Menu.{}", cat.key())
+}
+
+fn legacy_menu_key(cat: &str) -> String {
+    format!("Transmuta.Menu.{cat}")
+}
+
+/// Texto de cada item do submenu.
+pub fn label(cat: Category, target: &str) -> String {
+    match (cat, target) {
+        (_, "trim") => "Cortar trecho…".into(),
+        (_, "clean") => "Remover dados pessoais".into(),
+        (_, "compress") => "Comprimir".into(),
+        (_, "ocr") => "Tornar pesquisável (OCR)".into(),
+        (Category::Audio | Category::Video, "txt") => "Transcrever para texto".into(),
+        (Category::Audio | Category::Video, "srt") => "Gerar legendas (SRT)".into(),
+        (Category::Video, "fit16") => "Caber em 16 MB (WhatsApp)".into(),
+        (Category::Video, "fit10") => "Caber em 10 MB (Discord)".into(),
+        (Category::Video, "fit25") => "Caber em 25 MB (e-mail)".into(),
+        (_, t) if formats::fit_mb(t).is_some() => format!("Caber em {} MB", formats::fit_mb(t).unwrap_or(0.0)),
+        (Category::Video, "gif") => "GIF animado".into(),
+        (Category::Video, "mp3" | "m4a") => format!("{} (só o áudio)", target.to_uppercase()),
+        (Category::Pdf, "png" | "jpg") => format!("{} (uma imagem por página)", target.to_uppercase()),
+        (Category::Pdf, "txt") => "Texto (TXT)".into(),
+        (_, t) => t.to_uppercase(),
+    }
+}
+
+pub fn register(exe: &str) -> std::io::Result<()> {
+    let _ = unregister_legacy();
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let classes = hkcu.open_subkey_with_flags(CLASSES, winreg::enums::KEY_ALL_ACCESS)?;
+    let icon = format!("\"{exe}\",0");
+
+    for cat in Category::all() {
+        // Submenu compartilhado da categoria: Converto.Menu.<cat>\shell\NN_alvo
+        let _ = classes.delete_subkey_all(menu_key(cat));
+        let (menu, _) = classes.create_subkey(format!(r"{}\shell", menu_key(cat)))?;
+        let mut n = 0;
+        let mut item = |key: &str, text: &str, cmd: String, sep: bool| -> std::io::Result<()> {
+            let (k, _) = menu.create_subkey(format!("{n:02}_{key}"))?;
+            n += 1;
+            k.set_value("MUIVerb", &text)?;
+            k.set_value("MultiSelectModel", &"Player")?;
+            if sep {
+                k.set_value("CommandFlags", &0x20u32)?; // separador antes
+            }
+            let (c, _) = k.create_subkey("command")?;
+            c.set_value("", &cmd)
+        };
+        for t in cat.targets() {
+            item(t, &label(cat, t), format!("\"{exe}\" --to {t} \"%1\""), false)?;
+        }
+        for (i, t) in cat.actions().iter().enumerate() {
+            item(t, &label(cat, t), format!("\"{exe}\" --to {t} \"%1\""), i == 0)?;
+        }
+        if cat == Category::Pdf {
+            item("merge", "Juntar os PDFs selecionados", format!("\"{exe}\" --merge \"%1\""), false)?;
+            item("edit", "Editar PDF…", format!("\"{exe}\" --edit \"%1\""), false)?;
+        }
+        item("more", "Abrir no Converto…", format!("\"{exe}\" --open \"%1\""), true)?;
+
+        // Item "Converter com Converto" em cada extensão da categoria.
+        for ext in cat.inputs() {
+            let (k, _) = classes.create_subkey(format!(r"SystemFileAssociations\.{ext}\shell\{VERB}"))?;
+            k.set_value("MUIVerb", &"Converter com Converto")?;
+            k.set_value("Icon", &icon)?;
+            k.set_value("ExtendedSubCommandsKey", &menu_key(cat))?;
+            k.set_value("MultiSelectModel", &"Player")?;
+        }
+    }
+
+    // Pastas
+    let (k, _) = classes.create_subkey(format!(r"Directory\shell\{VERB}"))?;
+    k.set_value("MUIVerb", &"Converter pasta com Converto")?;
+    k.set_value("Icon", &icon)?;
+    let (c, _) = k.create_subkey("command")?;
+    c.set_value("", &format!("\"{exe}\" --open \"%1\""))?;
+
+    notify_shell();
+    Ok(())
+}
+
+pub fn unregister() -> std::io::Result<()> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let classes = hkcu.open_subkey_with_flags(CLASSES, winreg::enums::KEY_ALL_ACCESS)?;
+    for cat in Category::all() {
+        let _ = classes.delete_subkey_all(menu_key(cat));
+        for ext in cat.inputs() {
+            let _ = classes.delete_subkey_all(format!(r"SystemFileAssociations\.{ext}\shell\{VERB}"));
+        }
+    }
+    let _ = classes.delete_subkey_all(format!(r"Directory\shell\{VERB}"));
+    let _ = unregister_legacy();
+    notify_shell();
+    Ok(())
+}
+
+/// Remove o que o app registrava quando se chamava TRANSMUTA.
+fn unregister_legacy() -> std::io::Result<()> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let classes = hkcu.open_subkey_with_flags(CLASSES, winreg::enums::KEY_ALL_ACCESS)?;
+    for cat in ["audio", "video", "image", "document", "sheet", "slides", "pdf"] {
+        let _ = classes.delete_subkey_all(legacy_menu_key(cat));
+    }
+    for cat in Category::all() {
+        for ext in cat.inputs() {
+            let _ = classes.delete_subkey_all(format!(r"SystemFileAssociations\.{ext}\shell\{LEGACY_VERB}"));
+        }
+    }
+    let _ = classes.delete_subkey_all(format!(r"Directory\shell\{LEGACY_VERB}"));
+    Ok(())
+}
+
+/// O menu está registrado apontando para este executável?
+pub fn status(exe: &str) -> &'static str {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let Ok(k) = hkcu.open_subkey(format!(r"{CLASSES}\{}\shell\00_mp3\command", menu_key(Category::Audio))) else {
+        return "off";
+    };
+    let cmd: String = k.get_value("").unwrap_or_default();
+    if cmd.to_ascii_lowercase().contains(&exe.to_ascii_lowercase()) { "on" } else { "other" }
+}
+
+fn notify_shell() {
+    use windows_sys::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
+    unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED as i32, SHCNF_IDLIST, std::ptr::null(), std::ptr::null()) };
+}

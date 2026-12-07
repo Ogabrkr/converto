@@ -1,0 +1,20 @@
+.DS_Store
+node_modules
+/build
+/.svelte-kit
+/package
+.env
+.env.*
+!.env.example
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+.superpowers/
+src-tauri/target/
+src-tauri/gen/
+*.log
+
+# documentos internos (ficam só no PC)
+DESIGN.md
+PRODUCT.md
+.impeccable/
+docs/superpowers/
