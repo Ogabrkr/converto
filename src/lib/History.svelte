@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { langTag, t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { api, baseName, categoryOfExt, extOf, formatSize, type HistoryItem } from "./api";
   import FileIcon from "./FileIcon.svelte";
@@ -16,11 +17,11 @@
     const d = new Date(s * 1000);
     const today = new Date();
     const y = new Date(today.getTime() - 86400000);
-    if (d.toDateString() === today.toDateString()) return "Hoje";
-    if (d.toDateString() === y.toDateString()) return "Ontem";
-    return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+    if (d.toDateString() === today.toDateString()) return t("Hoje");
+    if (d.toDateString() === y.toDateString()) return t("Ontem");
+    return d.toLocaleDateString(langTag(), { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
   };
-  const hour = (s: number) => new Date(s * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const hour = (s: number) => new Date(s * 1000).toLocaleTimeString(langTag(), { hour: "2-digit", minute: "2-digit" });
 
   const groups = $derived.by(() => {
     const out: { day: string; items: HistoryItem[] }[] = [];
@@ -42,15 +43,15 @@
 
 <section class="page">
   <header>
-    <h1 class="page-title">Histórico</h1>
+    <h1 class="page-title">{t("Histórico")}</h1>
     {#if items.length}
-      <p class="sum muted">{items.length} {items.length === 1 ? "conversão" : "conversões"}{saved > 0 ? ` · ${formatSize(saved)} economizados` : ""}</p>
+      <p class="sum muted">{items.length === 1 ? t("1 conversão") : t("{n} conversões", { n: items.length })}{saved > 0 ? " · " + t("{size} economizados", { size: formatSize(saved) }) : ""}</p>
       {#if confirm}
-        <span class="ask">Apagar a lista? Os arquivos continuam onde estão.</span>
-        <button class="btn small" onclick={() => (confirm = false)}>Não</button>
-        <button class="btn small danger" onclick={clear}>Apagar</button>
+        <span class="ask">{t("Apagar a lista? Os arquivos continuam onde estão.")}</span>
+        <button class="btn small" onclick={() => (confirm = false)}>{t("Não")}</button>
+        <button class="btn small danger" onclick={clear}>{t("Apagar")}</button>
       {:else}
-        <button class="btn subtle small" onclick={() => (confirm = true)}>Limpar histórico</button>
+        <button class="btn subtle small" onclick={() => (confirm = true)}>{t("Limpar histórico")}</button>
       {/if}
     {/if}
   </header>
@@ -58,8 +59,8 @@
   {#if loaded && !items.length}
     <div class="empty">
       <Icon name="history" size={34} stroke={1.25} />
-      <p class="t">Nada por aqui ainda</p>
-      <p class="muted">As conversões que você fizer aparecem aqui, com atalho para abrir o arquivo.</p>
+      <p class="t">{t("Nada por aqui ainda")}</p>
+      <p class="muted">{t("As conversões que você fizer aparecem aqui, com atalho para abrir o arquivo.")}</p>
     </div>
   {:else}
     <div class="scroll">
@@ -71,13 +72,13 @@
               <FileIcon category={categoryOfExt(extOf(it.output))} ext={extOf(it.output)} size={24} />
               <span class="names" title={it.output}>
                 <span class="out">{baseName(it.output)}</span>
-                <span class="in">de {baseName(it.input)}</span>
+                <span class="in">{t("de {name}", { name: baseName(it.input) })}</span>
               </span>
               <span class="size">{formatSize(it.size_in)} → {formatSize(it.size_out)}</span>
               <span class="time">{hour(it.time)}</span>
               <span class="act">
-                <button class="btn small" onclick={() => api.open(it.output)}>Abrir</button>
-                <button class="icon-btn small" title="Mostrar na pasta" aria-label="Mostrar {baseName(it.output)} na pasta" onclick={() => api.reveal(it.output)}><Icon name="folder" size={16} /></button>
+                <button class="btn small" onclick={() => api.open(it.output)}>{t("Abrir")}</button>
+                <button class="icon-btn small" title={t("Mostrar na pasta")} aria-label={t("Mostrar {name} na pasta", { name: baseName(it.output) })} onclick={() => api.reveal(it.output)}><Icon name="folder" size={16} /></button>
               </span>
             </li>
           {/each}

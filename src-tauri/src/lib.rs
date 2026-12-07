@@ -1,5 +1,6 @@
 mod clipboard;
 mod formats;
+mod i18n;
 mod meta;
 mod modules;
 mod ocr;
@@ -341,6 +342,11 @@ fn save_settings(app: AppHandle, store: State<Store>, settings: Settings) {
         watch::set_autostart(settings.autostart);
     }
     store.save_settings(settings.clone());
+    if before.lang != settings.lang {
+        i18n::set(&settings.lang);
+        let exe = exe_path();
+        std::thread::spawn(move || shell_menu::refresh_language(&exe));
+    }
     sync_tray(&app, &settings);
     let _ = app.emit("settings", settings);
 }
@@ -362,7 +368,7 @@ fn modules_info(app: AppHandle) -> modules::ModulesInfo {
 
 #[tauri::command]
 async fn module_download(app: AppHandle, key: String) -> Result<(), String> {
-    let m = modules::Module::from_key(&key).ok_or("módulo desconhecido")?;
+    let m = modules::Module::from_key(&key).ok_or(i18n::t("módulo desconhecido"))?;
     tauri::async_runtime::spawn_blocking(move || modules::ensure(&app, m).map(|_| ()))
         .await
         .map_err(|e| e.to_string())?
@@ -370,7 +376,7 @@ async fn module_download(app: AppHandle, key: String) -> Result<(), String> {
 
 #[tauri::command]
 fn module_remove(app: AppHandle, key: String) -> Result<(), String> {
-    let m = modules::Module::from_key(&key).ok_or("módulo desconhecido")?;
+    let m = modules::Module::from_key(&key).ok_or(i18n::t("módulo desconhecido"))?;
     modules::remove(&app, m)
 }
 
@@ -456,6 +462,12 @@ fn quit(app: AppHandle) {
     app.exit(0);
 }
 
+/// Idioma em uso (o "auto" já resolvido pelo idioma do Windows).
+#[tauri::command]
+fn ui_lang() -> &'static str {
+    i18n::lang()
+}
+
 /// Nome de saída sugerido: "pasta/nome (sufixo).ext", sem sobrescrever.
 #[tauri::command]
 fn suggest_output(path: String, suffix: String, ext: String) -> String {
@@ -522,7 +534,7 @@ async fn pdf_from_images(app: AppHandle, images: Vec<String>, out: String) -> Re
                     .map(|o| o.status.success())
                     .unwrap_or(false);
                 if !ok {
-                    return Err(format!("não consegui ler a imagem {}", p.display()));
+                    return Err(i18n::tf("não consegui ler a imagem {p}", &[("p", &p.display())]));
                 }
                 tmp.push(t.clone());
                 list.push(t);
@@ -607,20 +619,29 @@ async fn ed_ocr(app: AppHandle, sid: u64, page: i32) -> Result<Vec<pdf::OcrLineP
 
 // ---------------------------------------------------------------- bandeja
 
+struct TrayItems {
+    open: MenuItem<tauri::Wry>,
+    watch: CheckMenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
 fn sync_tray(app: &AppHandle, s: &Settings) {
-    if let Some(item) = app.try_state::<CheckMenuItem<tauri::Wry>>() {
-        let _ = item.set_checked(!s.watch_paused);
-        let _ = item.set_enabled(!s.watch.is_empty());
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.watch.set_checked(!s.watch_paused);
+        let _ = items.watch.set_enabled(!s.watch.is_empty());
+        let _ = items.open.set_text(i18n::t("Abrir o Converto"));
+        let _ = items.watch.set_text(i18n::t("Pasta mágica ativa"));
+        let _ = items.quit.set_text(i18n::t("Sair"));
     }
 }
 
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", format!("Abrir o {APP_NAME}"), true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", i18n::t("Abrir o Converto"), true, None::<&str>)?;
     let s = app.state::<Store>().settings.lock().unwrap().clone();
-    let watch = CheckMenuItem::with_id(app, "watch", "Pasta mágica ativa", !s.watch.is_empty(), !s.watch_paused, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
+    let watch = CheckMenuItem::with_id(app, "watch", i18n::t("Pasta mágica ativa"), !s.watch.is_empty(), !s.watch_paused, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", i18n::t("Sair"), true, None::<&str>)?;
     let menu = MenuBuilder::new(app).item(&open).item(&watch).separator().item(&quit).build()?;
-    app.manage(watch);
+    app.manage(TrayItems { open: open.clone(), watch: watch.clone(), quit: quit.clone() });
     TrayIconBuilder::with_id("tray")
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip(APP_NAME)
@@ -655,6 +676,7 @@ pub fn run() {
     let cli = parse_cli(&args);
     match cli {
         Cli::Register => {
+            i18n::set(&store::saved_lang());
             let _ = shell_menu::register(&exe_path());
             return;
         }
@@ -676,13 +698,19 @@ pub fn run() {
             list_jobs, add_paths, set_target, set_trim, start_jobs, cancel_job, remove_job, clear_finished,
             scan_folder, classify_paths, media_info, get_settings, save_settings, get_history, clear_history,
             modules_info, module_download, module_remove, install_office, reveal, open_path, shell_menu_status,
-            shell_menu_set, paste_clipboard, take_startup, mini_done, quit, suggest_output,
+            shell_menu_set, paste_clipboard, take_startup, mini_done, quit, suggest_output, ui_lang,
             pdf_info, pdf_thumb, pdf_compose, pdf_split, pdf_from_images, pdf_protect, pdf_unlock, pdf_needs_password,
             ed_open, ed_render, ed_items, ed_apply, ed_undo, ed_state, ed_save, ed_close, ed_ocr
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
-            app.manage(Store::load(&handle));
+            let store = Store::load(&handle);
+            i18n::set(&store.settings.lock().unwrap().lang);
+            app.manage(store);
+            {
+                let exe = exe_path();
+                std::thread::spawn(move || shell_menu::refresh_language(&exe));
+            }
             modules::migrate_legacy(&handle);
             let q = Queue::new();
             app.manage(q.clone());

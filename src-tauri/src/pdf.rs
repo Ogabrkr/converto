@@ -13,6 +13,7 @@ use tauri::AppHandle;
 
 use crate::modules::{self, Module};
 use crate::ocr;
+use crate::i18n;
 
 type Task = Box<dyn FnOnce(&mut Ctx) + Send>;
 static WORKER: OnceLock<Mutex<mpsc::Sender<Task>>> = OnceLock::new();
@@ -57,8 +58,8 @@ pub fn run<R: Send + 'static>(
         ctx.lib_dir = dir;
         let _ = rtx.send(f(ctx));
     });
-    tx.lock().unwrap().send(task).map_err(|_| "o motor de PDF parou".to_string())?;
-    rrx.recv().map_err(|_| "o motor de PDF parou".to_string())?
+    tx.lock().unwrap().send(task).map_err(|_| i18n::t("o motor de PDF parou"))?;
+    rrx.recv().map_err(|_| i18n::t("o motor de PDF parou"))?
 }
 
 /// Erro legível. "needs_password" é tratado pela interface.
@@ -67,9 +68,9 @@ fn perr(e: PdfiumError) -> String {
     if s.contains("Password") {
         "needs_password".into()
     } else if s.contains("Format") || s.contains("File") {
-        "o arquivo não é um PDF válido ou está corrompido".into()
+        i18n::t("o arquivo não é um PDF válido ou está corrompido")
     } else {
-        format!("falha no motor de PDF ({s})")
+        i18n::tf("falha no motor de PDF ({e})", &[("e", &s)])
     }
 }
 
@@ -79,7 +80,7 @@ impl Ctx {
             return Ok(p);
         }
         let lib = Pdfium::pdfium_platform_library_name_at_path(&self.lib_dir);
-        let bindings = Pdfium::bind_to_library(&lib).map_err(|e| format!("não consegui carregar o motor de PDF: {e:?}"))?;
+        let bindings = Pdfium::bind_to_library(&lib).map_err(|e| i18n::tf("não consegui carregar o motor de PDF: {e}", &[("e", &format!("{e:?}"))]))?;
         let p: &'static Pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
         self.pdfium = Some(p);
         Ok(p)
@@ -87,7 +88,7 @@ impl Ctx {
 
     /// Abre lendo tudo para a memória (assim dá para salvar por cima do original).
     pub fn load(&mut self, path: &Path, password: Option<&str>) -> Result<PdfDocument<'static>, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("não consegui ler o arquivo: {e}"))?;
+        let bytes = std::fs::read(path).map_err(|e| i18n::tf("não consegui ler o arquivo: {e}", &[("e", &e)]))?;
         let p = self.pdfium()?;
         p.load_pdf_from_byte_vec(bytes, password).map_err(perr)
     }
@@ -114,7 +115,7 @@ impl Ctx {
         if let Some(b) = self.font_bytes.get(path) {
             return Ok(b.clone());
         }
-        let b = std::fs::read(path).map_err(|e| format!("fonte não encontrada: {e}"))?;
+        let b = std::fs::read(path).map_err(|e| i18n::tf("fonte não encontrada: {e}", &[("e", &e)]))?;
         self.font_bytes.insert(path.to_path_buf(), b.clone());
         Ok(b)
     }
@@ -125,7 +126,7 @@ fn save(doc: &PdfDocument, out: &Path) -> Result<(), String> {
     doc.save_to_file(&tmp).map_err(perr)?;
     std::fs::rename(&tmp, out).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
-        format!("não consegui gravar o PDF: {e}")
+        i18n::tf("não consegui gravar o PDF: {e}", &[("e", &e)])
     })
 }
 
@@ -228,7 +229,7 @@ pub struct PageRef {
 /// girar, apagar e extrair.
 pub fn compose(ctx: &mut Ctx, items: &[PageRef], passwords: &HashMap<String, String>, out: &Path) -> Result<(), String> {
     if items.is_empty() {
-        return Err("nenhuma página escolhida".into());
+        return Err(i18n::t("nenhuma página escolhida"));
     }
     let mut sources: HashMap<String, PdfDocument<'static>> = HashMap::new();
     for it in items {
@@ -261,9 +262,9 @@ pub fn split(ctx: &mut Ctx, path: &str, password: Option<&str>, groups: &[Vec<i3
             doc.pages_mut().copy_page_from_document(&src, *p, i as PdfPageIndex).map_err(perr)?;
         }
         let label = if g.len() == 1 {
-            format!("pág. {}", g[0] + 1)
+            i18n::tf("pág. {n}", &[("n", &(g[0] + 1))])
         } else {
-            format!("pág. {}-{}", g[0] + 1, g[g.len() - 1] + 1)
+            i18n::tf("pág. {a}-{b}", &[("a", &(g[0] + 1)), ("b", &(g[g.len() - 1] + 1))])
         };
         let out = crate::util::unique_path(out_dir, &format!("{stem} ({label})"), "pdf");
         let _ = gi;
@@ -277,7 +278,7 @@ pub fn split(ctx: &mut Ctx, path: &str, password: Option<&str>, groups: &[Vec<i3
 pub fn to_images(ctx: &mut Ctx, path: &Path, fmt: &str, out_dir: &Path, progress: &dyn Fn(f64)) -> Result<PathBuf, String> {
     let doc = ctx.load(path, None)?;
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let folder = crate::util::unique_dir(out_dir, &format!("{stem} (páginas)"));
+    let folder = crate::util::unique_dir(out_dir, &format!("{stem} ({})", i18n::t("páginas")));
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let n = doc.pages().len();
     for (i, page) in doc.pages().iter().enumerate() {
@@ -302,7 +303,7 @@ pub fn to_text(ctx: &mut Ctx, path: &Path, out: &Path) -> Result<(), String> {
         s.push_str(&t.replace("\r\n", "\n").replace('\n', "\r\n"));
     }
     if s.trim().is_empty() {
-        return Err("este PDF não tem texto (é escaneado?). Use \"Tornar pesquisável\" antes".into());
+        return Err(i18n::t("este PDF não tem texto (é escaneado?). Use “Tornar pesquisável” antes"));
     }
     std::fs::write(out, s.as_bytes()).map_err(|e| e.to_string())
 }
@@ -315,7 +316,7 @@ pub fn images_to_pdf(ctx: &mut Ctx, images: &[PathBuf], out: &Path) -> Result<()
         let mut obj = if ext == "jpg" || ext == "jpeg" {
             PdfPageImageObject::new_from_jpeg_file(&doc, img_path).map_err(perr)?
         } else {
-            let im = image::open(img_path).map_err(|e| format!("não consegui abrir a imagem: {e}"))?;
+            let im = image::open(img_path).map_err(|e| i18n::tf("não consegui abrir a imagem: {e}", &[("e", &e)]))?;
             PdfPageImageObject::new(&doc, &im).map_err(perr)?
         };
         let (pw, ph) = (obj.width().map_err(perr)? as f32, obj.height().map_err(perr)? as f32);
@@ -371,7 +372,7 @@ pub fn make_searchable(ctx: &mut Ctx, path: &Path, out: &Path, progress: &dyn Fn
     }
     progress(1.0);
     if done == 0 {
-        return Err("nenhuma página precisava de OCR (o PDF já tem texto) ou nada foi reconhecido".into());
+        return Err(i18n::t("nenhuma página precisava de OCR (o PDF já tem texto) ou nada foi reconhecido"));
     }
     save(&doc, out)?;
     Ok(done)
@@ -507,11 +508,11 @@ pub fn protect(path: &Path, password: &str, out: &Path) -> Result<(), String> {
     use std::collections::BTreeMap;
     use std::sync::Arc;
     if password.is_empty() {
-        return Err("escolha uma senha".into());
+        return Err(i18n::t("escolha uma senha"));
     }
     let mut doc = lopdf::Document::load(path).map_err(lerr)?;
     if doc.is_encrypted() {
-        return Err("este PDF já tem senha; tire a senha antes".into());
+        return Err(i18n::t("este PDF já tem senha; tire a senha antes"));
     }
     let mut key = [0u8; 32];
     getrandom::fill(&mut key).map_err(|e| e.to_string())?;
@@ -535,13 +536,13 @@ pub fn protect(path: &Path, password: &str, out: &Path) -> Result<(), String> {
 pub fn unlock(path: &Path, password: &str, out: &Path) -> Result<(), String> {
     let mut doc = lopdf::Document::load_with_password(path, password).map_err(|e| {
         let s = format!("{e:?}");
-        if s.contains("Password") || s.contains("Decryption") { "senha incorreta".to_string() } else { lerr(e) }
+        if s.contains("Password") || s.contains("Decryption") { i18n::t("senha incorreta") } else { lerr(e) }
     })?;
     if doc.is_encrypted() {
-        doc.decrypt(password).map_err(|_| "senha incorreta".to_string())?;
+        doc.decrypt(password).map_err(|_| i18n::t("senha incorreta"))?;
     }
     if !doc.was_encrypted() && !doc.is_encrypted() && doc.trailer.get(b"Encrypt").is_err() {
-        return Err("este PDF não tem senha".into());
+        return Err(i18n::t("este PDF não tem senha"));
     }
     doc.trailer.remove(b"Encrypt");
     save_lopdf(&mut doc, out)
@@ -561,7 +562,7 @@ fn lerr(e: lopdf::Error) -> String {
     if s.contains("Decryption") || s.contains("Password") {
         "needs_password".into()
     } else {
-        format!("não consegui ler o PDF ({})", s.chars().take(80).collect::<String>())
+        i18n::tf("não consegui ler o PDF ({e})", &[("e", &s.chars().take(80).collect::<String>())])
     }
 }
 
@@ -789,7 +790,7 @@ pub struct PageItems {
 }
 
 fn session<'a>(ctx: &'a mut Ctx, sid: u64) -> Result<&'a mut Session, String> {
-    ctx.sessions.get_mut(&sid).ok_or_else(|| "o documento foi fechado".to_string())
+    ctx.sessions.get_mut(&sid).ok_or_else(|| i18n::t("o documento foi fechado"))
 }
 
 pub fn ed_open(ctx: &mut Ctx, path: &str, password: Option<&str>) -> Result<EdDoc, String> {
@@ -1143,7 +1144,7 @@ struct Measure<'a> {
 
 impl<'a> Measure<'a> {
     fn new(data: &'a [u8]) -> Result<Self, String> {
-        Ok(Measure { face: ttf_parser::Face::parse(data, 0).map_err(|e| format!("fonte inválida: {e}"))?, factor: 1.0 })
+        Ok(Measure { face: ttf_parser::Face::parse(data, 0).map_err(|e| i18n::tf("fonte inválida: {e}", &[("e", &e)]))?, factor: 1.0 })
     }
     fn width(&self, s: &str, size: f32) -> f32 {
         let upem = self.face.units_per_em() as f32;
@@ -1311,7 +1312,7 @@ fn apply_edit(doc: &mut PdfDocument<'static>, edit: Edit, mut fonts: LazyFont, f
         }
         Edit::DeletePage { page } => {
             if doc.pages().len() <= 1 {
-                return Err("o PDF precisa de pelo menos uma página".into());
+                return Err(i18n::t("o PDF precisa de pelo menos uma página"));
             }
             doc.pages().get(page).map_err(perr)?.delete().map_err(perr)?;
             return Ok(());
@@ -1469,9 +1470,9 @@ fn apply_edit(doc: &mut PdfDocument<'static>, edit: Edit, mut fonts: LazyFont, f
         }
         Edit::Image { rect: r, path, png, .. } => {
             let img = match (path, png) {
-                (Some(p), _) => image::open(&p).map_err(|e| format!("não consegui abrir a imagem: {e}"))?,
+                (Some(p), _) => image::open(&p).map_err(|e| i18n::tf("não consegui abrir a imagem: {e}", &[("e", &e)]))?,
                 (None, Some(bytes)) => image::load_from_memory(&bytes).map_err(|e| e.to_string())?,
-                _ => return Err("sem imagem".into()),
+                _ => return Err(i18n::t("sem imagem")),
             };
             let mut obj = PdfPageImageObject::new(doc, &img).map_err(perr)?;
             let rr = rect(r);
@@ -1495,7 +1496,7 @@ fn apply_edit(doc: &mut PdfDocument<'static>, edit: Edit, mut fonts: LazyFont, f
         }
         Edit::Field { annot, value, checked, .. } => {
             let mut a = page.annotations().get(annot).map_err(perr)?;
-            let f = a.as_form_field_mut().ok_or("não é um campo")?;
+            let f = a.as_form_field_mut().ok_or(i18n::t("não é um campo"))?;
             if let (Some(v), Some(t)) = (value, f.as_text_field_mut()) {
                 t.set_value(&v).map_err(perr)?;
             } else if let (Some(c), Some(cb)) = (checked, f.as_checkbox_field_mut()) {

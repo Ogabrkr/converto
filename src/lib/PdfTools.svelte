@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import Icon from "./Icon.svelte";
   import PdfOrganize from "./PdfOrganize.svelte";
@@ -10,46 +11,46 @@
 
   type Tool = "organize" | "merge" | "split" | "images" | "to_images" | "to_text" | "protect" | "unlock" | "compress" | "ocr";
 
-  const GROUPS: { title: string; tools: { id: Tool | "edit"; icon: string; name: string; desc?: string }[] }[] = [
+  const GROUPS = $derived<{ title: string; tools: { id: Tool | "edit"; icon: string; name: string; desc?: string }[] }[]>([
     {
-      title: "Editar",
+      title: t("Editar"),
       tools: [
-        { id: "edit", icon: "edit", name: "Editar PDF", desc: "Inclusive o texto que já está escrito" },
-        { id: "organize", icon: "pages", name: "Organizar páginas", desc: "Girar, apagar e mudar a ordem" },
+        { id: "edit", icon: "edit", name: t("Editar PDF"), desc: t("Inclusive o texto que já está escrito") },
+        { id: "organize", icon: "pages", name: t("Organizar páginas"), desc: t("Girar, apagar e mudar a ordem") },
       ],
     },
     {
-      title: "Juntar e separar",
+      title: t("Juntar e separar"),
       tools: [
-        { id: "merge", icon: "merge", name: "Juntar PDFs" },
-        { id: "split", icon: "split", name: "Dividir PDF" },
-        { id: "images", icon: "image", name: "Imagens em PDF" },
+        { id: "merge", icon: "merge", name: t("Juntar PDFs") },
+        { id: "split", icon: "split", name: t("Dividir PDF") },
+        { id: "images", icon: "image", name: t("Imagens em PDF") },
       ],
     },
     {
-      title: "Converter",
+      title: t("Converter"),
       tools: [
-        { id: "to_images", icon: "image", name: "PDF em imagens" },
-        { id: "to_text", icon: "textFile", name: "PDF em texto" },
+        { id: "to_images", icon: "image", name: t("PDF em imagens") },
+        { id: "to_text", icon: "textFile", name: t("PDF em texto") },
       ],
     },
     {
-      title: "Segurança e tamanho",
+      title: t("Segurança e tamanho"),
       tools: [
-        { id: "protect", icon: "lock", name: "Proteger com senha" },
-        { id: "unlock", icon: "unlock", name: "Tirar a senha", desc: "Precisa saber a senha atual" },
-        { id: "compress", icon: "compress", name: "Comprimir" },
-        { id: "ocr", icon: "scan", name: "Tornar pesquisável", desc: "Para buscar e copiar o texto de páginas escaneadas" },
+        { id: "protect", icon: "lock", name: t("Proteger com senha") },
+        { id: "unlock", icon: "unlock", name: t("Tirar a senha"), desc: t("Precisa saber a senha atual") },
+        { id: "compress", icon: "compress", name: t("Comprimir") },
+        { id: "ocr", icon: "scan", name: t("Tornar pesquisável"), desc: t("Para buscar e copiar o texto de páginas escaneadas") },
       ],
     },
-  ];
+  ]);
 
   let tool = $state<Tool | null>(null);
   const current = $derived(GROUPS.flatMap((g) => g.tools).find((t) => t.id === tool));
 
   async function choose(id: Tool | "edit") {
     if (id === "edit") {
-      const r = await openDialog({ title: "Escolher PDF para editar", filters: [{ name: "PDF", extensions: ["pdf"] }] });
+      const r = await openDialog({ title: t("Escolher PDF para editar"), filters: [{ name: "PDF", extensions: ["pdf"] }] });
       if (typeof r === "string") onedit(r);
       return;
     }
@@ -60,16 +61,16 @@
 <section class="pdf">
   {#if !tool}
     <div class="scroll">
-      <h1 class="page-title">PDF</h1>
-      <p class="lead">O original nunca é alterado: o resultado sai numa cópia.</p>
+      <h1 class="page-title">PDF</h1> <!-- i18n-ignore -->
+      <p class="lead">{t("O original nunca é alterado: o resultado sai numa cópia.")}</p>
       {#each GROUPS as g (g.title)}
         <h2 class="section">{g.title}</h2>
         <div class="list">
-          {#each g.tools as t (t.id)}
-            <button class="setting tool" onclick={() => choose(t.id)}>
+          {#each g.tools as tl (tl.id)}
+            <button class="setting tool" onclick={() => choose(tl.id)}>
               <span class="what">
-                <Icon name={t.icon} size={22} />
-                <span class="label"><span>{t.name}</span>{#if t.desc}<small>{t.desc}</small>{/if}</span>
+                <Icon name={tl.icon} size={22} />
+                <span class="label"><span>{tl.name}</span>{#if tl.desc}<small>{tl.desc}</small>{/if}</span>
               </span>
               <Icon name="chevronRight" size={16} />
             </button>
@@ -80,7 +81,7 @@
   {:else}
     <div class="scroll">
       <header class="crumb">
-        <button class="crumb-link" onclick={() => (tool = null)}>PDF</button>
+        <button class="crumb-link" onclick={() => (tool = null)}>PDF</button> <!-- i18n-ignore -->
         <Icon name="chevronRight" size={16} />
         <h1 class="page-title">{current?.name}</h1>
       </header>

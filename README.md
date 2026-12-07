@@ -71,6 +71,9 @@ Escolha uma pasta e uma regra — *"quando chegar imagem, converter para JPG"*. 
   </tr>
 </table>
 
+### Idiomas
+Português, English, Español, Français e Deutsch. No automático segue o idioma do Windows; trocar em **Ajustes → Idioma** muda na hora a interface, o menu do botão direito, a bandeja, as mensagens de erro e o nome dos arquivos gerados (`foto (sem dados).jpg` vira `foto (no data).jpg`).
+
 Tema claro, escuro ou automático, seis cores de destaque, histórico das conversões e ícone na bandeja do sistema.
 
 ## Instalação
@@ -117,7 +120,7 @@ Os downloads são verificados por SHA-256. O OCR usa o `Windows.Media.Ocr`, que 
 ```powershell
 npm install
 npm run tauri dev          # app em modo de desenvolvimento
-npm run check              # verificação de tipos da interface
+npm run check              # tipos da interface + traduções (scripts/check-i18n.mjs)
 cd src-tauri; cargo test   # testes do backend
 npm run tauri build        # instalador em src-tauri/target/release/bundle/nsis
 ```

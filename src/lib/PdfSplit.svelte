@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { api, baseName, capitalize, type PdfInfo } from "./api";
   import { withPassword } from "./ask.svelte";
   import FilePick from "./FilePick.svelte";
@@ -34,20 +35,20 @@
   }
 
   /** "1-3, 5, 8-10" → [[0,1,2],[4],[7,8,9]]; erro em texto quando não dá para entender. */
-  function parse(t: string, n: number): number[][] | string {
+  function parse(txt: string, n: number): number[][] | string {
     const out: number[][] = [];
-    for (const raw of t.split(/[,;]/)) {
+    for (const raw of txt.split(/[,;]/)) {
       const s = raw.trim();
       if (!s) continue;
       const m = /^(\d+)\s*(?:[-–a]\s*(\d+))?$/.exec(s);
-      if (!m) return `Não entendi “${s}”. Use números e traço, como 1-3, 5.`;
+      if (!m) return t("Não entendi “{s}”. Use números e traço, como 1-3, 5.", { s });
       const a = Number(m[1]);
       const b = m[2] ? Number(m[2]) : a;
-      if (a < 1 || b < 1 || a > n || b > n) return `O PDF só tem ${n} páginas.`;
-      if (b < a) return `Em “${s}” o fim vem antes do começo.`;
+      if (a < 1 || b < 1 || a > n || b > n) return t("O PDF só tem {n} páginas.", { n });
+      if (b < a) return t("Em “{s}” o fim vem antes do começo.", { s });
       out.push(Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i));
     }
-    return out.length ? out : "Escreva quais páginas vão em cada arquivo.";
+    return out.length ? out : t("Escreva quais páginas vão em cada arquivo.");
   }
 
   const groups = $derived.by((): number[][] | string => {
@@ -55,7 +56,7 @@
     const n = info.pages.length;
     if (mode === "each") return Array.from({ length: n }, (_, i) => [i]);
     if (mode === "ranges") return parse(ranges, n);
-    return picked.size ? [[...picked].sort((a, b) => a - b)] : "Clique nas páginas que vão para o arquivo novo.";
+    return picked.size ? [[...picked].sort((a, b) => a - b)] : t("Clique nas páginas que vão para o arquivo novo.");
   });
 
   function toggle(i: number) {
@@ -85,19 +86,19 @@
   <div class="file layer">
     <Icon name="pdf" size={20} />
     <span class="nm">{baseName(path)}</span>
-    <span class="muted">{info.pages.length} páginas</span>
-    <button class="btn small subtle" onclick={() => { path = null; info = null; done = null; }}>Trocar</button>
+    <span class="muted">{t("{n} páginas", { n: info.pages.length })}</span>
+    <button class="btn small subtle" onclick={() => { path = null; info = null; done = null; }}>{t("Trocar")}</button>
   </div>
 
-  <div class="seg" role="radiogroup" aria-label="Como dividir">
-    <button role="radio" aria-checked={mode === "each"} onclick={() => (mode = "each")}>Cada página</button>
-    <button role="radio" aria-checked={mode === "ranges"} onclick={() => (mode = "ranges")}>Por trechos</button>
-    <button role="radio" aria-checked={mode === "pick"} onclick={() => (mode = "pick")}>Escolher páginas</button>
+  <div class="seg" role="radiogroup" aria-label={t("Como dividir")}>
+    <button role="radio" aria-checked={mode === "each"} onclick={() => (mode = "each")}>{t("Cada página")}</button>
+    <button role="radio" aria-checked={mode === "ranges"} onclick={() => (mode = "ranges")}>{t("Por trechos")}</button>
+    <button role="radio" aria-checked={mode === "pick"} onclick={() => (mode = "pick")}>{t("Escolher páginas")}</button>
   </div>
 
   {#if mode === "ranges"}
     <label class="ranges">
-      <span>Páginas de cada arquivo, separadas por vírgula</span>
+      <span>{t("Páginas de cada arquivo, separadas por vírgula")}</span>
       <input class="field" bind:value={ranges} placeholder="1-3, 4-6, 7" />
     </label>
   {/if}
@@ -105,7 +106,7 @@
   {#if mode === "pick"}
     <div class="grid">
       {#each info.pages as p, i}
-        <button class="pg" class:on={picked.has(i)} aria-pressed={picked.has(i)} aria-label="Página {i + 1}" onclick={() => toggle(i)}>
+        <button class="pg" class:on={picked.has(i)} aria-pressed={picked.has(i)} aria-label={t("Página {n}", { n: i + 1 })} onclick={() => toggle(i)}>
           <Thumb ratio={p.h / p.w} load={() => api.pdfThumb(path!, i, 180, password)} />
           <span class="num">
             <span class="tick">{#if picked.has(i)}<Icon name="check" size={12} stroke={2.2} />{/if}</span>
@@ -120,9 +121,9 @@
     {#if typeof groups === "string"}
       <span class="muted">{groups}</span>
     {:else}
-      <span class="muted">Vai criar {groups.length} {groups.length === 1 ? "arquivo" : "arquivos"} na mesma pasta do original.</span>
+      <span class="muted">{groups.length === 1 ? t("Vai criar 1 arquivo na mesma pasta do original.") : t("Vai criar {n} arquivos na mesma pasta do original.", { n: groups.length })}</span>
     {/if}
-    <button class="btn primary large" disabled={busy || typeof groups === "string"} onclick={run}>{busy ? "Dividindo…" : "Dividir"}</button>
+    <button class="btn primary large" disabled={busy || typeof groups === "string"} onclick={run}>{busy ? t("Dividindo…") : t("Dividir")}</button>
   </div>
 {/if}
 

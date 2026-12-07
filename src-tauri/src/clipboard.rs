@@ -2,6 +2,7 @@
 
 use clipboard_win::{formats, get_clipboard};
 use std::path::PathBuf;
+use crate::i18n;
 
 pub enum Pasted {
     Files(Vec<String>),
@@ -19,7 +20,7 @@ pub fn read(save_dir: PathBuf) -> Result<Pasted, String> {
         return Ok(Pasted::Nothing);
     };
     let img = image::load_from_memory_with_format(&bmp, image::ImageFormat::Bmp)
-        .map_err(|e| format!("imagem colada em formato desconhecido: {e}"))?;
+        .map_err(|e| i18n::tf("imagem colada em formato desconhecido: {e}", &[("e", &e)]))?;
     std::fs::create_dir_all(&save_dir).map_err(|e| e.to_string())?;
     let name = chrono_like_name();
     let path = crate::util::unique_path(&save_dir, &name, "png");

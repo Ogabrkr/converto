@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { setLang, t } from "$lib/i18n.svelte";
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { listen } from "@tauri-apps/api/event";
-  import { api, applyAppearance, capitalize, targetLabel } from "$lib/api";
+  import { api, applyAppearance, capitalize, targetLabel, type Settings } from "$lib/api";
   import { jobs } from "$lib/jobs.svelte";
   import FileIcon from "$lib/FileIcon.svelte";
   import Logo from "$lib/Logo.svelte";
@@ -42,6 +43,11 @@
   onMount(async () => {
     const s = await api.getSettings();
     applyAppearance(s.theme, s.accent);
+    setLang(s.lang);
+    listen<Settings>("settings", (e) => {
+      applyAppearance(e.payload.theme, e.payload.accent);
+      setLang(e.payload.lang);
+    });
     await jobs.init();
     listen("mini-wake", () => (hiddenByUser = false));
     const old = jobs.list.filter((j) => j.origin === "shell" && ["done", "error", "canceled"].includes(j.status));
@@ -53,13 +59,13 @@
 <div class="mini" data-tauri-drag-region>
   <header data-tauri-drag-region>
     <Logo size={14} />
-    <span class="brand" data-tauri-drag-region>Converto</span>
-    {#if mine.length > 1}<span class="count" data-tauri-drag-region>{done.length + failed.length} de {mine.length}</span>{/if}
-    <button class="x" aria-label="Fechar" onclick={close}><Icon name="close" size={14} /></button>
+    <span class="brand" data-tauri-drag-region>Converto</span> <!-- i18n-ignore -->
+    {#if mine.length > 1}<span class="count" data-tauri-drag-region>{t("{a} de {b}", { a: done.length + failed.length, b: mine.length })}</span>{/if}
+    <button class="x" aria-label={t("Fechar")} onclick={close}><Icon name="close" size={14} /></button>
   </header>
 
   {#if !ready || (!finished && !current)}
-    <p class="muted line">Preparando…</p>
+    <p class="muted line">{t("Preparando…")}</p>
   {:else if !finished && current}
     <div class="job">
       <FileIcon category={current.category} ext={current.ext} size={24} />
@@ -72,27 +78,27 @@
     <div class="bar" class:indet={current.progress < 0}><i style="width:{Math.round(overall * 100)}%"></i></div>
   {:else if failed.length === 0}
     <div class="end">
-      <span class="ok"><Icon name="check" size={16} stroke={2} />{done.length === 1 ? done[0].output?.split(/[\\/]/).pop() : `${done.length} arquivos prontos`}</span>
+      <span class="ok"><Icon name="check" size={16} stroke={2} />{done.length === 1 ? done[0].output?.split(/[\\/]/).pop() : t("{n} arquivos prontos", { n: done.length })}</span>
       {#if done.length}
         <div class="btns">
-          {#if done.length === 1}<button class="btn small primary" onclick={() => api.open(done[0].output!)}>Abrir</button>{/if}
-          <button class="btn small" onclick={() => api.reveal(done[done.length - 1].output!)}>Mostrar na pasta</button>
+          {#if done.length === 1}<button class="btn small primary" onclick={() => api.open(done[0].output!)}>{t("Abrir")}</button>{/if}
+          <button class="btn small" onclick={() => api.reveal(done[done.length - 1].output!)}>{t("Mostrar na pasta")}</button>
         </div>
       {/if}
     </div>
   {:else}
     <div class="end">
       <span class="err">
-        {failed.length === mine.length ? "Não deu para converter" : `${failed.length} de ${mine.length} falharam`}.
+        {failed.length === mine.length ? t("Não deu para converter.") : t("{a} de {b} falharam.", { a: failed.length, b: mine.length })}
         {failed[0].error ? capitalize(failed[0].error) : ""}
       </span>
       <div class="btns">
         {#if failed[0].error_code === "needs_office"}
-          <button class="btn small primary" onclick={() => api.installOffice().then(() => api.start(failed.map((f) => f.id)))}>Instalar LibreOffice</button>
+          <button class="btn small primary" onclick={() => api.installOffice().then(() => api.start(failed.map((f) => f.id)))}>{t("Instalar LibreOffice")}</button>
         {:else}
-          <button class="btn small" onclick={() => api.start(failed.map((f) => f.id))}>Tentar de novo</button>
+          <button class="btn small" onclick={() => api.start(failed.map((f) => f.id))}>{t("Tentar de novo")}</button>
         {/if}
-        {#if done.length}<button class="btn small subtle" onclick={() => api.reveal(done[0].output!)}>Mostrar na pasta</button>{/if}
+        {#if done.length}<button class="btn small subtle" onclick={() => api.reveal(done[0].output!)}>{t("Mostrar na pasta")}</button>{/if}
       </div>
     </div>
   {/if}

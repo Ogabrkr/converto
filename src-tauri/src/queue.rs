@@ -16,6 +16,7 @@ use crate::modules::{self, Module};
 use crate::store::{now_secs, HistoryItem, Store};
 use crate::util::{hidden_command, unique_path};
 use crate::{meta, pdf};
+use crate::i18n;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -143,7 +144,7 @@ impl Queue {
                     note: None,
                     output: None,
                     size_out: 0,
-                    error: unknown.then(|| "Formato não suportado".to_string()),
+                    error: unknown.then(|| i18n::t("Formato não suportado")),
                     error_code: None,
                     origin: origin.to_string(),
                     trim: None,
@@ -172,7 +173,7 @@ impl Queue {
         let job = Job {
             id: self.next_id.fetch_add(1, Ordering::SeqCst),
             input: paths[0].clone(),
-            name: format!("{} PDFs juntados", paths.len()),
+            name: i18n::tf("{n} PDFs juntados", &[("n", &paths.len())]),
             inputs: paths,
             ext: "pdf".into(),
             category: Some(Category::Pdf),
@@ -393,7 +394,7 @@ impl Queue {
 
     fn convert(&self, app: &AppHandle, job: &Job) -> Result<PathBuf, Fail> {
         let input = PathBuf::from(&job.input);
-        let target = job.target.clone().ok_or(fail("sem formato de destino"))?;
+        let target = job.target.clone().ok_or(fail(i18n::t("sem formato de destino")))?;
         let cat = job.category;
         let ext = job.ext.as_str();
 
@@ -405,14 +406,14 @@ impl Queue {
                 Some(Category::Video) => self.fit_video(app, job, mb),
                 Some(Category::Audio) => self.fit_audio(app, job, mb),
                 Some(Category::Image) => self.fit_image(app, job, mb),
-                _ => Err(fail("ação não disponível para este tipo")),
+                _ => Err(fail(i18n::t("ação não disponível para este tipo"))),
             };
         }
         match target.as_str() {
             "trim" => return self.trim(app, job),
             "clean" => return self.clean(app, job),
             "merge" => {
-                let out = self.output_path(app, job, "pdf", "juntado");
+                let out = self.output_path(app, job, "pdf", &i18n::t("juntado"));
                 let items = pdf_pages_of(app, &job.inputs)?;
                 let o = out.clone();
                 self.update(app, job.id, |j| j.progress = -1.0);
@@ -420,18 +421,18 @@ impl Queue {
                 return Ok(out);
             }
             "compress" => {
-                let out = self.output_path(app, job, "pdf", "comprimido");
+                let out = self.output_path(app, job, "pdf", &i18n::t("comprimido"));
                 self.update(app, job.id, |j| j.progress = -1.0);
                 let shrank = pdf::compress(&input, &out).map_err(pdf_fail)?;
                 if !shrank {
-                    self.update(app, job.id, |j| j.note = Some("já estava otimizado".into()));
+                    self.update(app, job.id, |j| j.note = Some(i18n::t("já estava otimizado")));
                 }
                 return Ok(out);
             }
             "ocr" => {
-                let out = self.output_path(app, job, "pdf", "pesquisável");
+                let out = self.output_path(app, job, "pdf", &i18n::t("pesquisável"));
                 if pdf::needs_password(&input) {
-                    return Err(("PDF com senha. Use PDF › Tirar a senha antes".into(), Some("needs_password".into()), None));
+                    return Err((i18n::t("PDF com senha. Use PDF › Tirar a senha antes"), Some("needs_password".into()), None));
                 }
                 let (o, i, app2, id) = (out.clone(), input.clone(), app.clone(), job.id);
                 let q = app.state::<Arc<Queue>>().inner().clone();
@@ -449,7 +450,7 @@ impl Queue {
             Some(Engine::Ffmpeg) => self.run_ffmpeg(app, job, &target),
             Some(Engine::Office) => self.run_office(app, job, &target),
             Some(Engine::Pdf) => self.run_pdf(app, job, &target),
-            None => Err(fail("formato não suportado")),
+            None => Err(fail(i18n::t("formato não suportado"))),
         }
     }
 
@@ -469,7 +470,7 @@ impl Queue {
         let p = match modules::find_ffmpeg(app) {
             Some(p) => p,
             None => {
-                self.update(app, id, |j| { j.note = Some("baixando o motor de mídia…".into()); j.progress = -1.0; });
+                self.update(app, id, |j| { j.note = Some(i18n::t("baixando o motor de mídia…")); j.progress = -1.0; });
                 modules::ensure_ffmpeg(app).map_err(|e| (e, Some("needs_ffmpeg".into()), None))?
             }
         };
@@ -500,7 +501,7 @@ impl Queue {
         all.extend(last.iter().cloned());
         let mut cmd = hidden_command(ffmpeg);
         cmd.args(&all).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let child = self.spawn_tracked(id, cmd).map_err(|e| format!("não consegui rodar o FFmpeg: {e}"))?;
+        let child = self.spawn_tracked(id, cmd).map_err(|e| i18n::tf("não consegui rodar o FFmpeg: {e}", &[("e", &e)]))?;
         let (stdout, stderr) = {
             let mut c = child.lock().unwrap();
             (c.stdout.take().unwrap(), c.stderr.take().unwrap())
@@ -544,18 +545,18 @@ impl Queue {
         args.push(out.clone().into());
         self.exec_ffmpeg(app, job.id, &ffmpeg, args, probe.duration_s, (0.0, 1.0)).map_err(|e| (e, None, Some(out.clone())))?;
         if !out.is_file() {
-            return Err(("o FFmpeg não gerou o arquivo".into(), None, None));
+            return Err((i18n::t("o FFmpeg não gerou o arquivo"), None, None));
         }
         Ok(out)
     }
 
     fn trim(&self, app: &AppHandle, job: &Job) -> Result<PathBuf, Fail> {
-        let [a, b] = job.trim.ok_or(fail("escolha o trecho antes de cortar"))?;
+        let [a, b] = job.trim.ok_or(fail(i18n::t("escolha o trecho antes de cortar")))?;
         let ffmpeg = self.ffmpeg(app, job.id)?;
         let input = Path::new(&job.input);
         let probe = Self::probe(&ffmpeg, input);
         let ext = formats::trim_ext(&job.ext);
-        let out = self.output_path(app, job, ext, "trecho");
+        let out = self.output_path(app, job, ext, &i18n::t("trecho"));
         let len = (b - a).max(0.05);
         let mut args: Vec<OsString> = vec!["-ss".into(), format!("{a:.3}").into(), "-i".into(), input.into(), "-t".into(), format!("{len:.3}").into()];
         args.extend(formats::trim_args(&job.ext, &probe).into_iter().map(OsString::from));
@@ -567,7 +568,7 @@ impl Queue {
     fn clean(&self, app: &AppHandle, job: &Job) -> Result<PathBuf, Fail> {
         let input = Path::new(&job.input);
         let ext = formats::output_ext(&job.ext, "clean");
-        let out = self.output_path(app, job, &ext, "sem dados");
+        let out = self.output_path(app, job, &ext, &i18n::t("sem dados"));
         match job.category {
             Some(Category::Pdf) => {
                 pdf::clean(input, &out).map_err(pdf_fail)?;
@@ -589,7 +590,7 @@ impl Queue {
                 let probe = Self::probe(&ffmpeg, input);
                 let recipe = formats::ffmpeg_args(&job.ext, &ext, &probe);
                 if recipe.is_empty() {
-                    return Err(fail("não sei limpar este formato"));
+                    return Err(fail(i18n::t("não sei limpar este formato")));
                 }
                 let mut args: Vec<OsString> = vec!["-i".into(), input.into(), "-map_metadata".into(), "-1".into()];
                 args.extend(recipe.into_iter().map(OsString::from));
@@ -624,16 +625,16 @@ impl Queue {
         let limit = (mb * 1024.0 * 1024.0) as u64;
         if job.size <= limit && job.ext == "mp4" {
             std::fs::copy(input, &out).map_err(|e| fail(e.to_string()))?;
-            self.update(app, job.id, |j| j.note = Some("já cabia".into()));
+            self.update(app, job.id, |j| j.note = Some(i18n::t("já cabia")));
             return Ok(out);
         }
-        let dur = probe.duration_s.filter(|d| *d > 0.1).ok_or(fail("não consegui ler a duração do vídeo"))?;
+        let dur = probe.duration_s.filter(|d| *d > 0.1).ok_or(fail(i18n::t("não consegui ler a duração do vídeo")))?;
         let has_audio = probe.audio.is_some();
         let total_kbps = limit as f64 * 8.0 * 0.96 / dur / 1000.0;
         let audio_kbps = if !has_audio { 0.0 } else if total_kbps < 400.0 { 48.0 } else if total_kbps < 1200.0 { 96.0 } else { 128.0 };
         let mut video_kbps = total_kbps - audio_kbps;
         if video_kbps < 60.0 {
-            return Err(fail(format!("o vídeo é longo demais para caber em {mb} MB com qualidade aceitável; corte um trecho antes")));
+            return Err(fail(i18n::tf("o vídeo é longo demais para caber em {mb} MB com qualidade aceitável; corte um trecho antes", &[("mb", &mb)])));
         }
         let passlog = std::env::temp_dir().join(format!("converto-pass-{}-{}", std::process::id(), job.id));
         let result = (|| {
@@ -671,7 +672,7 @@ impl Queue {
                     return Ok(());
                 }
                 video_kbps *= 0.92 * limit as f64 / size as f64;
-                self.update(app, job.id, |j| j.note = Some("ajustando para caber…".into()));
+                self.update(app, job.id, |j| j.note = Some(i18n::t("ajustando para caber…")));
             }
             Ok(())
         })();
@@ -688,10 +689,10 @@ impl Queue {
         let ffmpeg = self.ffmpeg(app, job.id)?;
         let input = Path::new(&job.input);
         let probe = Self::probe(&ffmpeg, input);
-        let dur = probe.duration_s.filter(|d| *d > 0.1).ok_or(fail("não consegui ler a duração do áudio"))?;
+        let dur = probe.duration_s.filter(|d| *d > 0.1).ok_or(fail(i18n::t("não consegui ler a duração do áudio")))?;
         let kbps = (mb * 1024.0 * 1024.0 * 8.0 * 0.97 / dur / 1000.0).floor();
         if kbps < 32.0 {
-            return Err(fail(format!("o áudio é longo demais para caber em {mb} MB")));
+            return Err(fail(i18n::tf("o áudio é longo demais para caber em {mb} MB", &[("mb", &mb)])));
         }
         let out = self.output_path(app, job, "mp3", &format!("{} MB", mb));
         let mut args: Vec<OsString> = vec!["-i".into(), input.into(), "-vn".into(), "-c:a".into(), "libmp3lame".into(), "-b:a".into()];
@@ -707,7 +708,7 @@ impl Queue {
         let out = self.output_path(app, job, "jpg", &format!("{} MB", mb));
         if job.size <= limit && matches!(job.ext.as_str(), "jpg" | "jpeg") {
             std::fs::copy(input, &out).map_err(|e| fail(e.to_string()))?;
-            self.update(app, job.id, |j| j.note = Some("já cabia".into()));
+            self.update(app, job.id, |j| j.note = Some(i18n::t("já cabia")));
             return Ok(out);
         }
         let ffmpeg = self.ffmpeg(app, job.id)?;
@@ -732,7 +733,7 @@ impl Queue {
                 }
             }
         }
-        Err((format!("não consegui deixar a imagem com menos de {mb} MB"), None, Some(out)))
+        Err((i18n::tf("não consegui deixar a imagem com menos de {mb} MB", &[("mb", &mb)]), None, Some(out)))
     }
 
     // ------------------------------------------------------------ transcrição
@@ -747,25 +748,25 @@ impl Queue {
         let whisper = match modules::find(app, Module::Whisper) {
             Some(p) => p,
             None => {
-                self.update(app, job.id, |j| { j.note = Some("baixando o motor de transcrição…".into()); j.progress = -1.0; });
+                self.update(app, job.id, |j| { j.note = Some(i18n::t("baixando o motor de transcrição…")); j.progress = -1.0; });
                 modules::ensure(app, Module::Whisper).map_err(fail)?
             }
         };
         let model = match modules::find(app, model_mod) {
             Some(p) => p,
             None => {
-                self.update(app, job.id, |j| { j.note = Some("baixando o modelo de voz (só na primeira vez)…".into()); j.progress = -1.0; });
+                self.update(app, job.id, |j| { j.note = Some(i18n::t("baixando o modelo de voz (só na primeira vez)…")); j.progress = -1.0; });
                 modules::ensure(app, model_mod).map_err(fail)?
             }
         };
         if self.is_canceled(job.id) {
             return Err(fail("cancelado"));
         }
-        self.update(app, job.id, |j| { j.note = Some("preparando o áudio…".into()); j.progress = 0.0; });
+        self.update(app, job.id, |j| { j.note = Some(i18n::t("preparando o áudio…")); j.progress = 0.0; });
         let input = Path::new(&job.input);
         let probe = Self::probe(&ffmpeg, input);
         if probe.audio.is_none() {
-            return Err(fail("este arquivo não tem áudio"));
+            return Err(fail(i18n::t("este arquivo não tem áudio")));
         }
         let base = std::env::temp_dir().join(format!("converto-whisper-{}-{}", std::process::id(), job.id));
         let wav = base.with_extension("wav");
@@ -780,7 +781,7 @@ impl Queue {
             cleanup();
             return Err(fail(e));
         }
-        self.update(app, job.id, |j| j.note = Some("transcrevendo…".into()));
+        self.update(app, job.id, |j| j.note = Some(i18n::t("transcrevendo…")));
         let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8);
         let mut cmd = hidden_command(&whisper);
         cmd.arg("-m").arg(&model).arg("-f").arg(&wav)
@@ -796,7 +797,7 @@ impl Queue {
             Ok(c) => c,
             Err(e) => {
                 cleanup();
-                return Err(fail(format!("não consegui rodar o Whisper: {e}")));
+                return Err(fail(i18n::tf("não consegui rodar o Whisper: {e}", &[("e", &e)])));
             }
         };
         let stderr = child.lock().unwrap().stderr.take().unwrap();
@@ -815,7 +816,7 @@ impl Queue {
         let produced = base.with_extension(target);
         if !matches!(status, Ok(s) if s.success()) || !produced.is_file() {
             cleanup();
-            return Err(fail(if tail.trim().is_empty() { "a transcrição falhou".to_string() } else { format!("a transcrição falhou: {}", tail.trim()) }));
+            return Err(fail(if tail.trim().is_empty() { i18n::t("a transcrição falhou") } else { i18n::tf("a transcrição falhou: {e}", &[("e", &tail.trim())]) }));
         }
         let out = self.output_path(app, job, target, "");
         let moved = std::fs::rename(&produced, &out).or_else(|_| std::fs::copy(&produced, &out).map(|_| ()));
@@ -852,7 +853,7 @@ impl Queue {
             return Ok(out);
         }
         if pdf::needs_password(&input) {
-            return Err(("PDF com senha. Use PDF › Tirar a senha antes".into(), Some("needs_password".into()), None));
+            return Err((i18n::t("PDF com senha. Use PDF › Tirar a senha antes"), Some("needs_password".into()), None));
         }
         match target {
             "png" | "jpg" => {
@@ -873,7 +874,7 @@ impl Queue {
                 pdf::run(app, move |ctx| pdf::to_text(ctx, &input, &o)).map_err(pdf_fail)?;
                 Ok(out)
             }
-            _ => Err(fail("formato não suportado")),
+            _ => Err(fail(i18n::t("formato não suportado"))),
         }
     }
 
@@ -883,11 +884,11 @@ impl Queue {
         let id = job.id;
         let input = Path::new(&job.input);
         let soffice = modules::find_office().ok_or((
-            "precisa do LibreOffice para converter documentos".to_string(),
+            i18n::t("precisa do LibreOffice para converter documentos"),
             Some("needs_office".to_string()),
             None,
         ))?;
-        self.update(app, id, |j| { j.progress = -1.0; j.note = Some("na fila do LibreOffice…".into()); });
+        self.update(app, id, |j| { j.progress = -1.0; j.note = Some(i18n::t("na fila do LibreOffice…")); });
         // O LibreOffice não gosta de duas conversões ao mesmo tempo com o mesmo perfil.
         let _g = OFFICE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         if self.is_canceled(id) {
@@ -906,13 +907,13 @@ impl Queue {
             .arg(input)
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        let child = self.spawn_tracked(id, cmd).map_err(|e| fail(format!("não consegui abrir o LibreOffice: {e}")))?;
+        let child = self.spawn_tracked(id, cmd).map_err(|e| fail(i18n::tf("não consegui abrir o LibreOffice: {e}", &[("e", &e)])))?;
         let status = child.lock().unwrap().wait().map_err(|e| fail(e.to_string()))?;
         let stem = input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let produced = tmp.join(format!("{stem}.{target}"));
         if !status.success() || !produced.is_file() {
             let _ = std::fs::remove_dir_all(&tmp);
-            return Err(fail("o LibreOffice não conseguiu converter este arquivo"));
+            return Err(fail(i18n::t("o LibreOffice não conseguiu converter este arquivo")));
         }
         let out = self.output_path(app, job, target, "");
         if std::fs::rename(&produced, &out).is_err() {
@@ -941,7 +942,7 @@ fn pdf_pages_of(app: &AppHandle, files: &[String]) -> Result<Vec<pdf::PageRef>, 
 
 fn pdf_fail(e: String) -> Fail {
     if e == "needs_password" {
-        ("PDF com senha. Use PDF › Tirar a senha antes".into(), Some("needs_password".into()), None)
+        (i18n::t("PDF com senha. Use PDF › Tirar a senha antes"), Some("needs_password".into()), None)
     } else {
         (e, None, None)
     }
@@ -965,23 +966,24 @@ fn capitalize(s: &str) -> String {
 fn ffmpeg_error(stderr: &str) -> String {
     let l = stderr.to_ascii_lowercase();
     if l.contains("invalid data found") {
-        return "arquivo corrompido ou não é do tipo que parece".into();
+        return i18n::t("arquivo corrompido ou não é do tipo que parece");
     }
     if l.contains("does not contain any stream") || l.contains("output file is empty") || l.contains("matches no streams") {
-        return "o arquivo não tem a faixa necessária (ex.: vídeo sem áudio)".into();
+        return i18n::t("o arquivo não tem a faixa necessária (ex.: vídeo sem áudio)");
     }
     if l.contains("permission denied") {
-        return "sem permissão para gravar na pasta de saída".into();
+        return i18n::t("sem permissão para gravar na pasta de saída");
     }
     if l.contains("no space left") {
-        return "disco cheio".into();
+        return i18n::t("disco cheio");
     }
     stderr
         .lines()
         .rev()
         .map(str::trim)
         .find(|s| !s.is_empty() && !s.starts_with("Conversion failed"))
-        .unwrap_or("falha na conversão")
+        .map(String::from)
+        .unwrap_or_else(|| i18n::t("falha na conversão"))
         .chars()
         .take(160)
         .collect()

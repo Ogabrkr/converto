@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { extOf } from "./api";
@@ -21,7 +22,7 @@
   function take(paths: string[]) {
     const good = paths.filter(ok);
     if (!good.length) {
-      toast.show(kind === "pdf" ? "Aqui só entra arquivo PDF." : "Aqui só entram imagens (JPG, PNG, WebP…).");
+      toast.show(kind === "pdf" ? t("Aqui só entra arquivo PDF.") : t("Aqui só entram imagens (JPG, PNG, WebP…)."));
       return;
     }
     onfiles(multiple ? good : [good[0]]);
@@ -30,8 +31,8 @@
   async function pick() {
     const r = await openDialog({
       multiple,
-      title: kind === "pdf" ? "Escolher PDF" : "Escolher imagens",
-      filters: [kind === "pdf" ? { name: "PDF", extensions: ["pdf"] } : { name: "Imagens", extensions: IMG }],
+      title: kind === "pdf" ? t("Escolher PDF") : t("Escolher imagens"),
+      filters: [kind === "pdf" ? { name: "PDF", extensions: ["pdf"] } : { name: t("Imagens"), extensions: IMG }],
     });
     if (r) take(Array.isArray(r) ? r : [r]);
   }
@@ -40,12 +41,12 @@
 </script>
 
 {#if compact}
-  <button class="btn" onclick={pick}><Icon name="plus" size={16} />{label ?? (kind === "pdf" ? "Adicionar PDF" : "Adicionar imagens")}</button>
+  <button class="btn" onclick={pick}><Icon name="plus" size={16} />{label ?? (kind === "pdf" ? t("Adicionar PDF") : t("Adicionar imagens"))}</button>
 {:else}
   <div class="pick" class:dragging={drop.dragging}>
     <Icon name={kind === "pdf" ? "pdf" : "image"} size={32} stroke={1.25} />
-    <p>{drop.dragging ? "Pode soltar" : label ?? (kind === "pdf" ? (multiple ? "Arraste os PDFs para cá" : "Arraste um PDF para cá") : "Arraste as imagens para cá")}</p>
-    <button class="btn primary" onclick={pick}>{kind === "pdf" ? (multiple ? "Escolher PDFs" : "Escolher PDF") : "Escolher imagens"}</button>
+    <p>{drop.dragging ? t("Pode soltar") : label ?? (kind === "pdf" ? (multiple ? t("Arraste os PDFs para cá") : t("Arraste um PDF para cá")) : t("Arraste as imagens para cá"))}</p>
+    <button class="btn primary" onclick={pick}>{kind === "pdf" ? (multiple ? t("Escolher PDFs") : t("Escolher PDF")) : t("Escolher imagens")}</button>
   </div>
 {/if}
 

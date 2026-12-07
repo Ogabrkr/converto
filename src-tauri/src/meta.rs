@@ -1,12 +1,14 @@
 //! Remove dados pessoais de imagens sem recomprimir: EXIF (GPS, câmera, datas),
 //! XMP, IPTC e comentários. A orientação da foto é mantida para ela não girar.
 
+use crate::i18n;
+
 /// JPEG: mantém APP0 (JFIF), APP2 (perfil de cor) e APP14 (Adobe); tira APP1 (EXIF/XMP),
 /// APP13 (IPTC), COM e os demais APPn. Se a foto dependia da orientação do EXIF, grava
 /// um EXIF mínimo só com ela.
 pub fn strip_jpeg(data: &[u8]) -> Result<Vec<u8>, String> {
     if data.len() < 4 || data[0] != 0xFF || data[1] != 0xD8 {
-        return Err("não parece um JPEG".into());
+        return Err(i18n::tf("não parece um {f}", &[("f", &"JPEG")]));
     }
     let mut out = Vec::with_capacity(data.len());
     out.extend_from_slice(&[0xFF, 0xD8]);
@@ -15,7 +17,7 @@ pub fn strip_jpeg(data: &[u8]) -> Result<Vec<u8>, String> {
     let mut wrote_orientation = false;
     while i + 4 <= data.len() {
         if data[i] != 0xFF {
-            return Err("JPEG corrompido".into());
+            return Err(i18n::tf("{f} corrompido", &[("f", &"JPEG")]));
         }
         let marker = data[i + 1];
         if marker == 0xFF {
@@ -31,7 +33,7 @@ pub fn strip_jpeg(data: &[u8]) -> Result<Vec<u8>, String> {
         let len = u16::from_be_bytes([data[i + 2], data[i + 3]]) as usize;
         let end = i + 2 + len;
         if len < 2 || end > data.len() {
-            return Err("JPEG corrompido".into());
+            return Err(i18n::tf("{f} corrompido", &[("f", &"JPEG")]));
         }
         let seg = &data[i..end];
         let payload = &data[i + 4..end];
@@ -63,7 +65,7 @@ pub fn strip_jpeg(data: &[u8]) -> Result<Vec<u8>, String> {
         }
         i = end;
     }
-    Err("JPEG incompleto".into())
+    Err(i18n::tf("{f} incompleto", &[("f", &"JPEG")]))
 }
 
 /// Lê a tag Orientation (0x0112) do IFD0 de um bloco TIFF.
@@ -119,7 +121,7 @@ fn minimal_exif(orientation: u16) -> Vec<u8> {
 pub fn strip_png(data: &[u8]) -> Result<Vec<u8>, String> {
     const SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
     if !data.starts_with(SIG) {
-        return Err("não parece um PNG".into());
+        return Err(i18n::tf("não parece um {f}", &[("f", &"PNG")]));
     }
     let mut out = SIG.to_vec();
     let mut i = 8;
@@ -127,7 +129,7 @@ pub fn strip_png(data: &[u8]) -> Result<Vec<u8>, String> {
         let len = u32::from_be_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]) as usize;
         let end = i + 12 + len;
         if end > data.len() {
-            return Err("PNG corrompido".into());
+            return Err(i18n::tf("{f} corrompido", &[("f", &"PNG")]));
         }
         let kind = &data[i + 4..i + 8];
         let drop = matches!(kind, b"tEXt" | b"zTXt" | b"iTXt" | b"eXIf" | b"tIME");
@@ -139,13 +141,13 @@ pub fn strip_png(data: &[u8]) -> Result<Vec<u8>, String> {
         }
         i = end;
     }
-    Err("PNG incompleto".into())
+    Err(i18n::tf("{f} incompleto", &[("f", &"PNG")]))
 }
 
 /// WebP: tira os blocos EXIF e XMP e desliga as flags no VP8X.
 pub fn strip_webp(data: &[u8]) -> Result<Vec<u8>, String> {
     if data.len() < 12 || &data[0..4] != b"RIFF" || &data[8..12] != b"WEBP" {
-        return Err("não parece um WebP".into());
+        return Err(i18n::tf("não parece um {f}", &[("f", &"WebP")]));
     }
     let mut body = vec![];
     let mut i = 12;

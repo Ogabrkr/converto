@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, t } from "./i18n.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { api, baseName, CATEGORY_LABEL, isAction, targetLabel, type Category, type Settings, type WatchRule } from "./api";
   import Icon from "./Icon.svelte";
@@ -27,12 +28,12 @@
   }
 
   function setKind(r: WatchRule, kind: Category) {
-    const t = TARGETS[kind];
-    update(r.id, { kind, target: t.includes(r.target) ? r.target : t[0] });
+    const list = TARGETS[kind];
+    update(r.id, { kind, target: list.includes(r.target) ? r.target : list[0] });
   }
 
   async function addFolder() {
-    const d = await openDialog({ directory: true, title: "Escolher a pasta mágica" });
+    const d = await openDialog({ directory: true, title: t("Escolher a pasta mágica") });
     if (typeof d !== "string") return;
     if (settings.watch.some((r) => r.folder.toLowerCase() === d.toLowerCase())) return;
     const id = settings.watch.reduce((m, r) => Math.max(m, r.id), 0) + 1;
@@ -43,40 +44,40 @@
 </script>
 
 <section class="page">
-  <h1 class="page-title">Pasta mágica</h1>
-  <p class="lead">O que cair na pasta é convertido sozinho e vai para a subpasta <b>Convertidos</b>.</p>
+  <h1 class="page-title">{t("Pasta mágica")}</h1>
+  <p class="lead">{t("O que cair na pasta é convertido sozinho e vai para a subpasta")} <b>{t("Convertidos")}</b>.</p>
 
   {#if settings.watch.length}
     <label class="setting status">
       <div class="what">
         <span class="dot" class:on={active} aria-hidden="true"></span>
         <div class="label">
-          <span>{active ? "Vigiando as pastas" : "Pasta mágica pausada"}</span>
-          {#if active}<small>Funciona com a janela fechada</small>{/if}
+          <span>{active ? t("Vigiando as pastas") : t("Pasta mágica pausada")}</span>
+          {#if active}<small>{t("Funciona com a janela fechada")}</small>{/if}
         </div>
       </div>
-      <input type="checkbox" class="toggle" checked={!settings.watch_paused} onchange={(e) => save({ watch_paused: !e.currentTarget.checked })} aria-label="Pasta mágica ligada" />
+      <input type="checkbox" class="toggle" checked={!settings.watch_paused} onchange={(e) => save({ watch_paused: !e.currentTarget.checked })} aria-label={t("Pasta mágica ligada")} />
     </label>
     <label class="setting">
       <div class="what">
         <Icon name="play" size={20} />
-        <div class="label"><span>Abrir com o Windows</span><small>Para funcionar desde que você liga o PC</small></div>
+        <div class="label"><span>{t("Abrir com o Windows")}</span><small>{t("Para funcionar desde que você liga o PC")}</small></div>
       </div>
       <input type="checkbox" class="toggle" checked={settings.autostart} onchange={(e) => save({ autostart: e.currentTarget.checked })} />
     </label>
   {/if}
 
   <div class="rules-head">
-    <h2 class="section">Pastas</h2>
-    {#if settings.watch.length}<button class="btn" onclick={addFolder}><Icon name="plus" size={16} />Adicionar pasta</button>{/if}
+    <h2 class="section">{t("Pastas")}</h2>
+    {#if settings.watch.length}<button class="btn" onclick={addFolder}><Icon name="plus" size={16} />{t("Adicionar pasta")}</button>{/if}
   </div>
 
   {#if !settings.watch.length}
     <div class="empty">
       <Icon name="watch" size={34} stroke={1.25} />
-      <p class="t">Nenhuma pasta ainda</p>
-      <p class="muted">Por exemplo: tudo que chegar em Downloads\Fotos do celular vira JPG.</p>
-      <button class="btn primary" onclick={addFolder}>Escolher uma pasta</button>
+      <p class="t">{t("Nenhuma pasta ainda")}</p>
+      <p class="muted">{t("Por exemplo: tudo que chegar em Downloads\\Fotos do celular vira JPG.")}</p>
+      <button class="btn primary" onclick={addFolder}>{t("Escolher uma pasta")}</button>
     </div>
   {:else}
     {#each settings.watch as r (r.id)}
@@ -88,31 +89,31 @@
             <span>{baseName(r.folder) || r.folder}</span>
             <small title={r.folder}>{r.folder}</small>
           </div>
-          <button class="btn small subtle" onclick={() => api.open(r.folder)}>Abrir</button>
-          <button class="icon-btn small" title="Tirar esta pasta" aria-label="Tirar a pasta {baseName(r.folder)}"
+          <button class="btn small subtle" onclick={() => api.open(r.folder)}>{t("Abrir")}</button>
+          <button class="icon-btn small" title={t("Tirar esta pasta")} aria-label={t("Tirar a pasta {name}", { name: baseName(r.folder) })}
             onclick={() => save({ watch: settings.watch.filter((x) => x.id !== r.id) })}><Icon name="trash" size={16} /></button>
-          <input type="checkbox" class="toggle" checked={r.enabled} onchange={(e) => update(r.id, { enabled: e.currentTarget.checked })} aria-label="Pasta ligada" />
+          <input type="checkbox" class="toggle" checked={r.enabled} onchange={(e) => update(r.id, { enabled: e.currentTarget.checked })} aria-label={t("Pasta ligada")} />
         </div>
         <div class="sentence">
-          <span>Quando chegar</span>
-          <select class="pick" value={kind} onchange={(e) => setKind(r, e.currentTarget.value as Category)} aria-label="Tipo de arquivo">
-            {#each KINDS as k}<option value={k}>{CATEGORY_LABEL[k].toLowerCase()}</option>{/each}
+          <span>{t("Quando chegar")}</span>
+          <select class="pick" value={kind} onchange={(e) => setKind(r, e.currentTarget.value as Category)} aria-label={t("Tipo de arquivo")}>
+            {#each KINDS as k}<option value={k}>{i18n.lang === "de" ? CATEGORY_LABEL[k] : CATEGORY_LABEL[k].toLowerCase()}</option>{/each}
           </select>
           <Icon name="chevronRight" size={14} />
-          <select class="pick" value={r.target} onchange={(e) => update(r.id, { target: e.currentTarget.value })} aria-label="O que fazer">
-            <optgroup label="Converter para">
-              {#each TARGETS[kind].filter((t) => !isAction(t, kind)) as t}<option value={t}>{targetLabel(t, kind)}</option>{/each}
+          <select class="pick" value={r.target} onchange={(e) => update(r.id, { target: e.currentTarget.value })} aria-label={t("O que fazer")}>
+            <optgroup label={t("Converter para")}>
+              {#each TARGETS[kind].filter((x) => !isAction(x, kind)) as tg}<option value={tg}>{targetLabel(tg, kind)}</option>{/each}
             </optgroup>
-            {#if TARGETS[kind].some((t) => isAction(t, kind))}
-              <optgroup label="Outras ações">
-                {#each TARGETS[kind].filter((t) => isAction(t, kind)) as t}<option value={t}>{targetLabel(t, kind)}</option>{/each}
+            {#if TARGETS[kind].some((x) => isAction(x, kind))}
+              <optgroup label={t("Outras ações")}>
+                {#each TARGETS[kind].filter((x) => isAction(x, kind)) as tg}<option value={tg}>{targetLabel(tg, kind)}</option>{/each}
               </optgroup>
             {/if}
           </select>
         </div>
         <label class="move">
           <input type="checkbox" checked={r.move_originals} onchange={(e) => update(r.id, { move_originals: e.currentTarget.checked })} />
-          Depois de converter, guardar o original na subpasta Originais
+          {t("Depois de converter, guardar o original na subpasta Originais")}
         </label>
       </div>
     {/each}

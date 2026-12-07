@@ -4,6 +4,7 @@
 use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::DataWriter;
+use crate::i18n;
 
 #[derive(Debug, Clone)]
 pub struct OcrWord {
@@ -45,12 +46,12 @@ fn engine() -> Result<OcrEngine, String> {
         }
     }
     OcrEngine::TryCreateFromUserProfileLanguages()
-        .map_err(|_| "o Windows não tem o reconhecimento de texto instalado para o seu idioma (Configurações > Hora e idioma > Idioma)".to_string())
+        .map_err(|_| i18n::t("o Windows não tem o reconhecimento de texto instalado para o seu idioma (Configurações > Hora e idioma > Idioma)"))
 }
 
 /// Reconhece o texto de uma imagem BGRA (largura × altura × 4 bytes).
 pub fn recognize(bgra: &[u8], w: u32, h: u32) -> Result<Vec<OcrLine>, String> {
-    let e = |err: windows::core::Error| format!("falha no OCR do Windows: {}", err.message());
+    let e = |err: windows::core::Error| i18n::tf("falha no OCR do Windows: {e}", &[("e", &err.message())]);
     let writer = DataWriter::new().map_err(e)?;
     writer.WriteBytes(bgra).map_err(e)?;
     let buffer = writer.DetachBuffer().map_err(e)?;

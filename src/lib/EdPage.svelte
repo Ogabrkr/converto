@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount, tick } from "svelte";
   import { api, blobUrl, type PageItems, type TextBlock } from "./api";
   import { boxOf, geoOf, rectOf, rgb, toUser, toView, type Box, type Ed } from "./editor.svelte";
@@ -226,10 +227,10 @@
   }
 
   function editKey(e: KeyboardEvent) {
-    if (e.key === "Escape") {
+    if (e.key === "Escape") { // i18n-ignore
       e.stopPropagation();
       ed.editing = null;
-    } else if (e.key === "Enter" && e.ctrlKey) {
+    } else if (e.key === "Enter" && e.ctrlKey) { // i18n-ignore
       e.preventDefault();
       commit();
     }
@@ -241,7 +242,7 @@
     ed.ocrBusy = null;
     if (lines) {
       ed.ocr[index] = lines;
-      if (!lines.length) ed.error = "Não encontrei texto nesta página.";
+      if (!lines.length) ed.error = t("Não encontrei texto nesta página.");
     }
   }
 
@@ -294,7 +295,7 @@
       {#each items.blocks as b, i (i)}
         {@const bx = boxOf(b.rect, g)}
         {#if !(editingHere?.kind === "block" && editingHere.block === b)}
-          <button class="blk" title="Clique para editar, arraste para mover"
+          <button class="blk" title={t("Clique para editar, arraste para mover")}
             style="left:{(bx.left - 2) * S}px; top:{(bx.top - 2) * S}px; width:{(bx.width + 4) * S}px; height:{(bx.height + 4) * S}px"
             onpointerdown={(e) => grab(e, b.objs, bx, { block: b })}
             onkeydown={(e) => { if (e.key === "Enter") { ed.editing = { kind: "block", page: index, block: b, text: b.text, size: b.size, color: b.color, bold: b.bold, italic: b.italic }; tick().then(focusEditor); } }}
@@ -305,7 +306,7 @@
         {@const bx = boxOf(im.rect, g)}
         <button class="img" class:on={ed.selected?.page === index && ed.selected.obj === im.obj}
           style="left:{bx.left * S}px; top:{bx.top * S}px; width:{bx.width * S}px; height:{bx.height * S}px"
-          aria-label="Imagem" title="Clique para selecionar, arraste para mover"
+          aria-label={t("Imagem")} title={t("Clique para selecionar, arraste para mover")}
           onpointerdown={(e) => grab(e, [im.obj], bx, { image: { obj: im.obj, rect: im.rect } })}></button>
       {/each}
     {/if}
@@ -314,11 +315,11 @@
       {#each items.fields as f (f.annot)}
         {@const bx = boxOf(f.rect, g)}
         {#if f.kind === "text"}
-          <input class="field-in" value={f.value} aria-label={f.name || "Campo"} title={f.name}
+          <input class="field-in" value={f.value} aria-label={f.name || t("Campo")} title={f.name}
             style="left:{bx.left * S}px; top:{bx.top * S}px; width:{bx.width * S}px; height:{bx.height * S}px; font-size:{Math.min(bx.height * 0.7, 12) * S}px"
             onchange={(e) => ed.apply({ kind: "field", page: index, annot: f.annot, value: e.currentTarget.value })} />
         {:else}
-          <input type="checkbox" class="field-in check" checked={f.checked} aria-label={f.name || "Caixa de marcar"}
+          <input type="checkbox" class="field-in check" checked={f.checked} aria-label={f.name || t("Caixa de marcar")}
             style="left:{bx.left * S}px; top:{bx.top * S}px; width:{bx.width * S}px; height:{bx.height * S}px"
             onchange={(e) => ed.apply({ kind: "field", page: index, annot: f.annot, checked: e.currentTarget.checked })} />
         {/if}
@@ -330,7 +331,7 @@
         {@const bx = boxOf([l.x, l.y, l.x + l.w, l.y + l.h], g)}
         {#if !(editingHere?.kind === "scan" && editingHere.index === i)}
           <button class="scanl" style="left:{(bx.left - 2) * S}px; top:{(bx.top - 2) * S}px; width:{(bx.width + 4) * S}px; height:{(bx.height + 4) * S}px"
-            aria-label="Linha reconhecida: {l.text}" title="Clique para editar"
+            aria-label={t("Linha reconhecida: {text}", { text: l.text })} title={t("Clique para editar")}
             onpointerdown={(e) => { e.stopPropagation(); if (ed.editing) commit(); else editScan(i); }}></button>
         {/if}
       {/each}
@@ -366,7 +367,7 @@
       {@const bx = boxOf(ed.selected.rect, g)}
       <div class="sel-bar" style="left:{bx.left * S}px; top:{Math.max(0, bx.top * S - 40)}px">
         <button class="btn small subtle" onclick={() => { const s = ed.selected!; ed.apply({ kind: "delete", page: index, objs: [s.obj] }); }}>
-          <Icon name="trash" size={16} />Apagar imagem
+          <Icon name="trash" size={16} />{t("Apagar imagem")}
         </button>
       </div>
     {/if}
@@ -375,45 +376,45 @@
       {#if editingHere.kind !== "scan"}
         {@const e = editingHere}
         <div class="fmt" style="left:{Math.max(0, editBox.left * S - 2)}px; top:{Math.max(0, editBox.top * S - 46)}px">
-          <label class="sz" title="Tamanho da letra">
+          <label class="sz" title={t("Tamanho da letra")}>
             <input type="number" min="4" max="200" step="0.5" value={Math.round(e.size * 10) / 10}
-              onchange={(ev) => { const v = Number(ev.currentTarget.value); if (v >= 4) { e.size = v; tick().then(grow); } }} aria-label="Tamanho da letra" />
-            <span>pt</span>
+              onchange={(ev) => { const v = Number(ev.currentTarget.value); if (v >= 4) { e.size = v; tick().then(grow); } }} aria-label={t("Tamanho da letra")} />
+            <span>pt</span> <!-- i18n-ignore -->
           </label>
-          <button class="icon-btn small" class:on={e.bold} aria-pressed={e.bold} title="Negrito" aria-label="Negrito" onclick={() => (e.bold = !e.bold)}><b>N</b></button>
-          <button class="icon-btn small" class:on={e.italic} aria-pressed={e.italic} title="Itálico" aria-label="Itálico" onclick={() => (e.italic = !e.italic)}><i>I</i></button>
-          <label class="color" title="Cor do texto" style="--c:{rgb(e.color)}">
+          <button class="icon-btn small" class:on={e.bold} aria-pressed={e.bold} title={t("Negrito")} aria-label={t("Negrito")} onclick={() => (e.bold = !e.bold)}><b>{t("Negrito").charAt(0)}</b></button>
+          <button class="icon-btn small" class:on={e.italic} aria-pressed={e.italic} title={t("Itálico")} aria-label={t("Itálico")} onclick={() => (e.italic = !e.italic)}><i>{t("Itálico").charAt(0)}</i></button>
+          <label class="color" title={t("Cor do texto")} style="--c:{rgb(e.color)}">
             <input type="color" value={"#" + e.color.map((v) => v.toString(16).padStart(2, "0")).join("")}
-              oninput={(ev) => { const n = parseInt(ev.currentTarget.value.slice(1), 16); e.color = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }} aria-label="Cor do texto" />
+              oninput={(ev) => { const n = parseInt(ev.currentTarget.value.slice(1), 16); e.color = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }} aria-label={t("Cor do texto")} />
           </label>
           {#if e.kind === "block"}
             <span class="sep"></span>
-            <button class="icon-btn small" title="Apagar este texto" aria-label="Apagar este texto" onclick={deleteBlock}><Icon name="trash" size={16} /></button>
+            <button class="icon-btn small" title={t("Apagar este texto")} aria-label={t("Apagar este texto")} onclick={deleteBlock}><Icon name="trash" size={16} /></button>
           {/if}
           <span class="sep"></span>
-          <button class="btn small subtle" onclick={() => (ed.editing = null)}>Cancelar</button>
-          <button class="btn small primary" onclick={commit}>Aplicar</button>
+          <button class="btn small subtle" onclick={() => (ed.editing = null)}>{t("Cancelar")}</button>
+          <button class="btn small primary" onclick={commit}>{t("Aplicar")}</button>
         </div>
       {:else}
         <div class="fmt" style="left:{Math.max(0, editBox.left * S - 2)}px; top:{Math.max(0, editBox.top * S - 46)}px">
-          <button class="icon-btn small" class:on={editingHere.bold} aria-pressed={editingHere.bold} title="Negrito" aria-label="Negrito"
-            onclick={() => { if (editingHere?.kind === "scan") editingHere.bold = !editingHere.bold; }}><b>N</b></button>
+          <button class="icon-btn small" class:on={editingHere.bold} aria-pressed={editingHere.bold} title={t("Negrito")} aria-label={t("Negrito")}
+            onclick={() => { if (editingHere?.kind === "scan") editingHere.bold = !editingHere.bold; }}><b>{t("Negrito").charAt(0)}</b></button>
           <span class="sep"></span>
-          <button class="btn small subtle" onclick={() => (ed.editing = null)}>Cancelar</button>
-          <button class="btn small primary" onclick={commit}>Aplicar</button>
+          <button class="btn small subtle" onclick={() => (ed.editing = null)}>{t("Cancelar")}</button>
+          <button class="btn small primary" onclick={commit}>{t("Aplicar")}</button>
         </div>
       {/if}
       <textarea class="editing" bind:this={editorEl} value={editingHere.text} style={editStyle} spellcheck="false"
-        oninput={(ev) => { if (editingHere) editingHere.text = ev.currentTarget.value; grow(); }} onkeydown={editKey} aria-label="Texto"
-        placeholder={editingHere.kind === "new" ? "Digite aqui" : ""}></textarea>
+        oninput={(ev) => { if (editingHere) editingHere.text = ev.currentTarget.value; grow(); }} onkeydown={editKey} aria-label={t("Texto")}
+        placeholder={editingHere.kind === "new" ? t("Digite aqui") : ""}></textarea>
     {/if}
   </div>
 
   {#if items?.scanned && !ed.ocr[index] && visible}
     <div class="scan-hint layer">
       <Icon name="scan" size={18} />
-      <span>Página escaneada. Para mudar o texto, reconheça primeiro.</span>
-      <button class="btn small primary" disabled={ed.ocrBusy != null} onclick={runOcr}>{ed.ocrBusy === index ? "Reconhecendo…" : "Reconhecer texto"}</button>
+      <span>{t("Página escaneada. Para mudar o texto, reconheça primeiro.")}</span>
+      <button class="btn small primary" disabled={ed.ocrBusy != null} onclick={runOcr}>{ed.ocrBusy === index ? t("Reconhecendo…") : t("Reconhecer texto")}</button>
     </div>
   {/if}
 </div>

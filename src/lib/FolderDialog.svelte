@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { api, CATEGORY_LABEL, type Category, type ScanResult } from "./api";
   import FileIcon from "./FileIcon.svelte";
   import Icon from "./Icon.svelte";
@@ -24,7 +25,7 @@
     results.flatMap((r) => r.files).filter((f) => !off.has(f.slice(f.lastIndexOf(".") + 1).toLowerCase())),
   );
   const truncated = $derived(results.some((r) => r.truncated));
-  const title = $derived(folders.length === 1 ? folders[0].split(/[\\/]/).pop() : `${folders.length} pastas`);
+  const title = $derived(folders.length === 1 ? folders[0].split(/[\\/]/).pop() : t("{n} pastas", { n: folders.length }));
 
   $effect(() => {
     const rec = recursive;
@@ -48,7 +49,7 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    if (e.key === "Escape") onclose();
+    if (e.key === "Escape") onclose(); // i18n-ignore
   }
 </script>
 
@@ -58,38 +59,38 @@
 <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fd-title">
   <div class="d-body">
     <h2 id="fd-title">{title}</h2>
-    <p class="d-sub">Escolha quais tipos de arquivo desta pasta entram na lista.</p>
+    <p class="d-sub">{t("Escolha quais tipos de arquivo desta pasta entram na lista.")}</p>
 
     <label class="check">
       <input type="checkbox" class="toggle" bind:checked={recursive} />
-      Incluir subpastas
+      {t("Incluir subpastas")}
     </label>
 
     <div class="types">
       {#if scanning}
-        <p class="muted">Procurando arquivos…</p>
+        <p class="muted">{t("Procurando arquivos…")}</p>
       {:else if types.length === 0}
-        <p class="muted">Nenhum arquivo que dê para converter{recursive ? "" : " nesta pasta. Tente incluir as subpastas"}.</p>
+        <p class="muted">{recursive ? t("Nenhum arquivo que dê para converter.") : t("Nenhum arquivo que dê para converter nesta pasta. Tente incluir as subpastas.")}</p>
       {:else}
-        {#each types as t (t.ext)}
-          <button class="type" class:off={off.has(t.ext)} onclick={() => toggle(t.ext)} aria-pressed={!off.has(t.ext)}>
-            <FileIcon category={t.category} ext={t.ext} size={22} />
+        {#each types as ty (ty.ext)}
+          <button class="type" class:off={off.has(ty.ext)} onclick={() => toggle(ty.ext)} aria-pressed={!off.has(ty.ext)}>
+            <FileIcon category={ty.category} ext={ty.ext} size={22} />
             <span class="txt">
-              <span class="k">{t.count} .{t.ext}</span>
-              <span class="cat">{t.category ? CATEGORY_LABEL[t.category] : ""}</span>
+              <span class="k">{ty.count} .{ty.ext}</span>
+              <span class="cat">{ty.category ? CATEGORY_LABEL[ty.category] : ""}</span>
             </span>
-            <span class="tick" aria-hidden="true">{#if !off.has(t.ext)}<Icon name="check" size={12} stroke={2.2} />{/if}</span>
+            <span class="tick" aria-hidden="true">{#if !off.has(ty.ext)}<Icon name="check" size={12} stroke={2.2} />{/if}</span>
           </button>
         {/each}
       {/if}
     </div>
-    {#if truncated}<p class="warn">Parei de procurar em 20 mil arquivos.</p>{/if}
+    {#if truncated}<p class="warn">{t("Parei de procurar em 20 mil arquivos.")}</p>{/if}
   </div>
 
   <div class="d-foot">
-    <button class="btn" onclick={onclose}>Cancelar</button>
+    <button class="btn" onclick={onclose}>{t("Cancelar")}</button>
     <button class="btn primary" disabled={scanning || chosen.length === 0} onclick={add}>
-      Adicionar {chosen.length} {chosen.length === 1 ? "arquivo" : "arquivos"}
+      {chosen.length === 1 ? t("Adicionar 1 arquivo") : t("Adicionar {n} arquivos", { n: chosen.length })}
     </button>
   </div>
 </div>

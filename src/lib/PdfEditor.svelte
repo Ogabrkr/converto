@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount, tick } from "svelte";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { open as openDialog, save } from "@tauri-apps/plugin-dialog";
@@ -20,20 +21,20 @@
   let signing = $state(false);
   let confirmClose = $state(false);
 
-  const TOOLS: { id: Tool | "signature"; icon: string; label: string; key?: string }[] = [
-    { id: "select", icon: "select", label: "Selecionar e editar texto", key: "V" },
-    { id: "text", icon: "text", label: "Escrever texto novo", key: "T" },
-    { id: "pen", icon: "pen", label: "Caneta", key: "P" },
-    { id: "highlight", icon: "highlight", label: "Marca-texto", key: "M" },
-    { id: "rect", icon: "square", label: "Retângulo" },
-    { id: "ellipse", icon: "circle", label: "Elipse" },
-    { id: "line", icon: "line", label: "Linha" },
-    { id: "whiteout", icon: "eraser", label: "Corretivo (cobre com branco)" },
-    { id: "image", icon: "image", label: "Imagem" },
-    { id: "signature", icon: "signature", label: "Assinatura" },
-  ];
-  const INKS: [string, RGB][] = [["Azul", [28, 48, 140]], ["Preto", [22, 24, 29]], ["Vermelho", [200, 40, 40]], ["Verde", [24, 128, 74]]];
-  const MARKS: [string, RGB][] = [["Amarelo", [255, 226, 0]], ["Verde", [130, 230, 120]], ["Rosa", [255, 150, 205]], ["Azul", [140, 205, 255]]];
+  const TOOLS = $derived<{ id: Tool | "signature"; icon: string; label: string; key?: string }[]>([
+    { id: "select", icon: "select", label: t("Selecionar e editar texto"), key: "V" },
+    { id: "text", icon: "text", label: t("Escrever texto novo"), key: "T" },
+    { id: "pen", icon: "pen", label: t("Caneta"), key: "P" },
+    { id: "highlight", icon: "highlight", label: t("Marca-texto"), key: "M" },
+    { id: "rect", icon: "square", label: t("Retângulo") },
+    { id: "ellipse", icon: "circle", label: t("Elipse") },
+    { id: "line", icon: "line", label: t("Linha") },
+    { id: "whiteout", icon: "eraser", label: t("Corretivo (cobre com branco)") },
+    { id: "image", icon: "image", label: t("Imagem") },
+    { id: "signature", icon: "signature", label: t("Assinatura") },
+  ]);
+  const INKS = $derived<[string, RGB][]>([[t("Azul"), [28, 48, 140]], [t("Preto"), [22, 24, 29]], [t("Vermelho"), [200, 40, 40]], [t("Verde"), [24, 128, 74]]]);
+  const MARKS = $derived<[string, RGB][]>([[t("Amarelo"), [255, 226, 0]], [t("Verde"), [130, 230, 120]], [t("Rosa"), [255, 150, 205]], [t("Azul"), [140, 205, 255]]]);
 
   onMount(() => {
     let sid: number | null = null;
@@ -53,7 +54,7 @@
       }
     })();
     // soltar um PDF aqui não deve ir para a fila de conversão
-    const off = drop.use(() => toast.show("Feche este PDF antes de abrir outro."));
+    const off = drop.use(() => toast.show(t("Feche este PDF antes de abrir outro.")));
     return () => {
       closed = true;
       off();
@@ -81,7 +82,7 @@
       return;
     }
     if (id === "image") {
-      const r = await openDialog({ title: "Escolher imagem", filters: [{ name: "Imagens", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif"] }] });
+      const r = await openDialog({ title: t("Escolher imagem"), filters: [{ name: t("Imagens"), extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif"] }] });
       if (typeof r !== "string") return;
       const url = convertFileSrc(r);
       const ratio = await new Promise<number>((res) => {
@@ -109,8 +110,8 @@
     await ed.flush();
     let out = as ? null : ed.savedTo;
     if (!out) {
-      const def = await api.suggestOutput(path, "editado", "pdf");
-      out = await save({ title: "Salvar PDF", defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+      const def = await api.suggestOutput(path, t("editado"), "pdf");
+      out = await save({ title: t("Salvar PDF"), defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
       if (!out) return false;
     }
     const e = ed;
@@ -118,7 +119,7 @@
     if (!saved) return false;
     e.savedTo = saved;
     e.dirty = false;
-    toast.show(`Salvo: ${baseName(saved)}`, { label: "Mostrar na pasta", run: () => api.reveal(saved) });
+    toast.show(t("Salvo: {name}", { name: baseName(saved) }), { label: t("Mostrar na pasta"), run: () => api.reveal(saved) });
     return true;
   }
 
@@ -165,10 +166,10 @@
     } else if (e.ctrlKey && k === "-") {
       e.preventDefault();
       zoom(1 / 1.15);
-    } else if (e.key === "Delete" && ed.selected) {
+    } else if (e.key === "Delete" && ed.selected) { // i18n-ignore
       const s = ed.selected;
       ed.apply({ kind: "delete", page: s.page, objs: [s.obj] });
-    } else if (e.key === "Escape") {
+    } else if (e.key === "Escape") { // i18n-ignore
       ed.selected = null;
       ed.pending = null;
       ed.tool = "select";
@@ -192,77 +193,77 @@
 
 <div class="editor">
   <header class="cmd">
-    <button class="btn subtle" onclick={tryClose}><Icon name="back" size={16} />Fechar</button>
+    <button class="btn subtle" onclick={tryClose}><Icon name="back" size={16} />{t("Fechar")}</button>
     <div class="doc">
       <span class="nm" title={ed?.savedTo ?? path}>{baseName(ed?.savedTo ?? path)}</span>
-      {#if ed?.dirty}<span class="dirty">Alterações não salvas</span>{/if}
+      {#if ed?.dirty}<span class="dirty">{t("Alterações não salvas")}</span>{/if}
     </div>
     <div class="grp">
-      <button class="icon-btn" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled={!ed?.canUndo || ed?.busy} onclick={() => ed?.undo()}><Icon name="undo" size={18} /></button>
-      <button class="icon-btn" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled={!ed?.canRedo || ed?.busy} onclick={() => ed?.undo(true)}><Icon name="redo" size={18} /></button>
+      <button class="icon-btn" title={t("Desfazer") + " (Ctrl+Z)"} aria-label={t("Desfazer")} disabled={!ed?.canUndo || ed?.busy} onclick={() => ed?.undo()}><Icon name="undo" size={18} /></button>
+      <button class="icon-btn" title={t("Refazer") + " (Ctrl+Y)"} aria-label={t("Refazer")} disabled={!ed?.canRedo || ed?.busy} onclick={() => ed?.undo(true)}><Icon name="redo" size={18} /></button>
     </div>
     <div class="grp zoom">
-      <button class="icon-btn" title="Diminuir (Ctrl+-)" aria-label="Diminuir" onclick={() => zoom(1 / 1.15)}><Icon name="zoomOut" size={18} /></button>
-      <button class="pct" title="Ajustar à largura" onclick={() => ed && (ed.scale = fitScale(ed))}>{Math.round((ed?.scale ?? 1) * 100)}%</button>
-      <button class="icon-btn" title="Aumentar (Ctrl++)" aria-label="Aumentar" onclick={() => zoom(1.15)}><Icon name="zoomIn" size={18} /></button>
+      <button class="icon-btn" title={t("Diminuir") + " (Ctrl+-)"} aria-label={t("Diminuir")} onclick={() => zoom(1 / 1.15)}><Icon name="zoomOut" size={18} /></button>
+      <button class="pct" title={t("Ajustar à largura")} onclick={() => ed && (ed.scale = fitScale(ed))}>{Math.round((ed?.scale ?? 1) * 100)}%</button>
+      <button class="icon-btn" title={t("Aumentar") + " (Ctrl++)"} aria-label={t("Aumentar")} onclick={() => zoom(1.15)}><Icon name="zoomIn" size={18} /></button>
     </div>
-    <button class="btn" disabled={!ed || ed.busy} onclick={() => doSave(true)}>Salvar como…</button>
-    <button class="btn primary" disabled={!ed || ed.busy} onclick={() => doSave(false)}><Icon name="save" size={16} />Salvar</button>
+    <button class="btn" disabled={!ed || ed.busy} onclick={() => doSave(true)}>{t("Salvar como…")}</button>
+    <button class="btn primary" disabled={!ed || ed.busy} onclick={() => doSave(false)}><Icon name="save" size={16} />{t("Salvar")}</button>
   </header>
 
   {#if ed}
     <div class="tools">
-      <div class="tool-row" role="toolbar" aria-label="Ferramentas">
-        {#each TOOLS as t (t.id)}
-          <button class="icon-btn" class:on={ed.tool === t.id && !(t.id === "image" && ed.pending?.png) || (t.id === "signature" && ed.tool === "image" && !!ed.pending?.png)}
-            title={t.key ? `${t.label} (${t.key})` : t.label} aria-label={t.label} onclick={() => pickTool(t.id)}>
-            <Icon name={t.icon} size={20} />
+      <div class="tool-row" role="toolbar" aria-label={t("Ferramentas")}>
+        {#each TOOLS as tl (tl.id)}
+          <button class="icon-btn" class:on={ed.tool === tl.id && !(tl.id === "image" && ed.pending?.png) || (tl.id === "signature" && ed.tool === "image" && !!ed.pending?.png)}
+            title={tl.key ? `${tl.label} (${tl.key})` : tl.label} aria-label={tl.label} onclick={() => pickTool(tl.id)}>
+            <Icon name={tl.icon} size={20} />
           </button>
-          {#if t.id === "select" || t.id === "highlight" || t.id === "whiteout"}<span class="sep"></span>{/if}
+          {#if tl.id === "select" || tl.id === "highlight" || tl.id === "whiteout"}<span class="sep"></span>{/if}
         {/each}
       </div>
 
       <div class="opts">
         {#if ed.tool === "select"}
-          <span class="muted">Clique num texto para mudar o que está escrito. Arraste para mover.</span>
+          <span class="muted">{t("Clique num texto para mudar o que está escrito. Arraste para mover.")}</span>
         {:else if ed.tool === "image"}
-          <span class="muted">Clique na página para colocar, ou arraste para escolher o tamanho.</span>
+          <span class="muted">{t("Clique na página para colocar, ou arraste para escolher o tamanho.")}</span>
         {:else if ed.tool === "whiteout"}
-          <span class="muted">Arraste sobre o que quer esconder.</span>
+          <span class="muted">{t("Arraste sobre o que quer esconder.")}</span>
         {:else if ed.tool === "highlight"}
-          <div class="swatches" role="radiogroup" aria-label="Cor do marca-texto">
+          <div class="swatches" role="radiogroup" aria-label={t("Cor do marca-texto")}>
             {#each MARKS as [n, c]}
               <button role="radio" aria-checked={ed.highlight.join() === c.join()} aria-label={n} title={n} style="--c:{rgb(c)}" onclick={() => ed && (ed.highlight = c)}></button>
             {/each}
           </div>
         {/if}
         {#if usesInk}
-          <div class="swatches" role="radiogroup" aria-label="Cor">
+          <div class="swatches" role="radiogroup" aria-label={t("Cor")}>
             {#each INKS as [n, c]}
               <button role="radio" aria-checked={ed.color.join() === c.join()} aria-label={n} title={n} style="--c:{rgb(c)}" onclick={() => ed && (ed.color = c)}></button>
             {/each}
-            <label class="custom" title="Outra cor">
-              <input type="color" value={rgbToHex(ed.color)} oninput={(e) => ed && (ed.color = hexToRgb(e.currentTarget.value))} aria-label="Outra cor" />
+            <label class="custom" title={t("Outra cor")}>
+              <input type="color" value={rgbToHex(ed.color)} oninput={(e) => ed && (ed.color = hexToRgb(e.currentTarget.value))} aria-label={t("Outra cor")} />
             </label>
           </div>
         {/if}
         {#if usesWidth}
-          <label class="opt">Espessura
-            <input type="range" min="0.5" max="8" step="0.5" bind:value={ed.strokeW} aria-label="Espessura" />
-            <span class="v">{ed.strokeW} pt</span>
+          <label class="opt">{t("Espessura")}
+            <input type="range" min="0.5" max="8" step="0.5" bind:value={ed.strokeW} aria-label={t("Espessura")} />
+            <span class="v">{ed.strokeW} pt</span> <!-- i18n-ignore -->
           </label>
         {/if}
         {#if ed.tool === "text"}
-          <label class="opt">Tamanho
+          <label class="opt">{t("Tamanho")}
             <select class="pick sm" bind:value={ed.textSize}>
               {#each [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48] as s}<option value={s}>{s}</option>{/each}
             </select>
           </label>
-          <label class="opt">Letra
+          <label class="opt">{t("Letra")}
             <select class="pick sm" bind:value={ed.family}>
-              <option value="sans">Sem serifa</option>
-              <option value="serif">Com serifa</option>
-              <option value="mono">Monoespaçada</option>
+              <option value="sans">{t("Sem serifa")}</option>
+              <option value="serif">{t("Com serifa")}</option>
+              <option value="mono">{t("Monoespaçada")}</option>
             </select>
           </label>
         {/if}
@@ -272,7 +273,7 @@
 
   <div class="main">
     {#if ed}
-      <aside class="side" aria-label="Páginas">
+      <aside class="side" aria-label={t("Páginas")}>
         {#each ed.pages as p, i (i)}
           <div class="th" class:cur={ed.current === i}>
             <button class="th-btn" onclick={() => scrollTo(i)} aria-label="Ir para a página {i + 1}">
@@ -282,8 +283,8 @@
             </button>
             <span class="n">{i + 1}</span>
             <div class="th-act">
-              <button class="icon-btn small" title="Girar página" aria-label="Girar a página {i + 1}" onclick={() => rotatePage(i)}><Icon name="rotate" size={15} /></button>
-              <button class="icon-btn small" title="Apagar página" aria-label="Apagar a página {i + 1}" disabled={ed.pages.length < 2} onclick={() => deletePage(i)}><Icon name="trash" size={15} /></button>
+              <button class="icon-btn small" title={t("Girar página")} aria-label={t("Girar a página {n}", { n: i + 1 })} onclick={() => rotatePage(i)}><Icon name="rotate" size={15} /></button>
+              <button class="icon-btn small" title={t("Apagar página")} aria-label={t("Apagar a página {n}", { n: i + 1 })} disabled={ed.pages.length < 2} onclick={() => deletePage(i)}><Icon name="trash" size={15} /></button>
             </div>
           </div>
         {/each}
@@ -294,10 +295,10 @@
       {#if failed}
         <div class="fail">
           <p class="notice error"><Icon name="info" size={18} />{failed}</p>
-          <button class="btn" onclick={onclose}>Voltar</button>
+          <button class="btn" onclick={onclose}>{t("Voltar")}</button>
         </div>
       {:else if !ed}
-        <p class="muted loading">Abrindo o PDF…</p>
+        <p class="muted loading">{t("Abrindo o PDF…")}</p>
       {:else}
         <div class="pages">
           {#each ed.pages as _, i (i)}
@@ -310,7 +311,7 @@
     {#if ed?.error}
       <div class="err notice error" role="alert">
         <Icon name="info" size={18} /><span>{ed.error}</span>
-        <button class="icon-btn small" aria-label="Fechar aviso" onclick={() => ed && (ed.error = null)}><Icon name="close" size={14} /></button>
+        <button class="icon-btn small" aria-label={t("Fechar aviso")} onclick={() => ed && (ed.error = null)}><Icon name="close" size={14} /></button>
       </div>
     {/if}
     {#if ed?.busy}<div class="busy bar indet" aria-hidden="true"><i></i></div>{/if}
@@ -325,13 +326,13 @@
   <div class="scrim" role="presentation" onclick={() => (confirmClose = false)}></div>
   <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="cc-title">
     <div class="d-body">
-      <h2 id="cc-title">Salvar as alterações?</h2>
-      <p class="d-sub">Se fechar sem salvar, as mudanças feitas neste PDF se perdem. O arquivo original continua como estava.</p>
+      <h2 id="cc-title">{t("Salvar as alterações?")}</h2>
+      <p class="d-sub">{t("Se fechar sem salvar, as mudanças feitas neste PDF se perdem. O arquivo original continua como estava.")}</p>
     </div>
     <div class="d-foot">
-      <button class="btn" onclick={() => (confirmClose = false)}>Cancelar</button>
-      <button class="btn" onclick={onclose}>Fechar sem salvar</button>
-      <button class="btn primary" onclick={async () => { confirmClose = false; if (await doSave(false)) onclose(); }}>Salvar</button>
+      <button class="btn" onclick={() => (confirmClose = false)}>{t("Cancelar")}</button>
+      <button class="btn" onclick={onclose}>{t("Fechar sem salvar")}</button>
+      <button class="btn primary" onclick={async () => { confirmClose = false; if (await doSave(false)) onclose(); }}>{t("Salvar")}</button>
     </div>
   </div>
 {/if}

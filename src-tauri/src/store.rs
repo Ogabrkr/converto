@@ -28,6 +28,8 @@ pub struct Settings {
     pub autostart: bool,
     pub watch: Vec<WatchRule>,
     pub watch_paused: bool,
+    /// idioma da interface: auto | pt | en | es | fr | de
+    pub lang: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -64,6 +66,7 @@ impl Default for Settings {
             autostart: false,
             watch: vec![],
             watch_paused: false,
+            lang: "auto".into(),
         }
     }
 }
@@ -132,6 +135,13 @@ impl Store {
         h.clear();
         write_json(&self.dir.join("history.json"), &*h);
     }
+}
+
+/// Idioma salvo, lido sem o Tauri (para o instalador registrar o menu no idioma certo).
+pub fn saved_lang() -> String {
+    let Ok(appdata) = std::env::var("APPDATA") else { return "auto".into() };
+    let p = std::path::Path::new(&appdata).join("com.converto.app").join("settings.json");
+    read_json::<Settings>(&p).map(|s| s.lang).unwrap_or_else(|| "auto".into())
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(p: &std::path::Path) -> Option<T> {

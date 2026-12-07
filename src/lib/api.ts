@@ -1,3 +1,4 @@
+import { decimalSep, num, t } from "./i18n.svelte";
 import { invoke } from "@tauri-apps/api/core";
 
 export type Category = "audio" | "video" | "image" | "document" | "sheet" | "slides" | "pdf";
@@ -44,6 +45,8 @@ export interface Settings {
   parallel: number;
   whisper_model: "fast" | "accurate";
   whisper_lang: string;
+  /** idioma da interface: auto | pt | en | es | fr | de */
+  lang: string;
   autostart: boolean;
   watch: WatchRule[];
   watch_paused: boolean;
@@ -243,12 +246,12 @@ export function blobUrl(buf: ArrayBuffer, type = "image/jpeg"): string {
 
 /** Destaques com contraste conferido nos dois temas (texto branco no claro, escuro no escuro). */
 export const ACCENTS: Record<string, { name: string; light: string; lightHover: string; dark: string; darkHover: string }> = {
-  cobalt: { name: "Cobalto", light: "#2e5be8", lightHover: "#2549c9", dark: "#7b97ff", darkHover: "#95acff" },
-  teal: { name: "Petróleo", light: "#0f7c80", lightHover: "#0b676b", dark: "#4cc9c4", darkHover: "#6fd6d2" },
-  violet: { name: "Violeta", light: "#6b4fd8", lightHover: "#5a3fc4", dark: "#a996ff", darkHover: "#bcadff" },
-  green: { name: "Verde", light: "#18804a", lightHover: "#126b3d", dark: "#5ccb8e", darkHover: "#7ad7a5" },
-  orange: { name: "Âmbar", light: "#b45309", lightHover: "#974407", dark: "#f3a94e", darkHover: "#f6bb70" },
-  graphite: { name: "Grafite", light: "#3d4452", lightHover: "#2c323d", dark: "#c3c8d4", darkHover: "#d6dae3" },
+  cobalt: { get name() { return t("Cobalto"); }, light: "#2e5be8", lightHover: "#2549c9", dark: "#7b97ff", darkHover: "#95acff" },
+  teal: { get name() { return t("Petróleo"); }, light: "#0f7c80", lightHover: "#0b676b", dark: "#4cc9c4", darkHover: "#6fd6d2" },
+  violet: { get name() { return t("Violeta"); }, light: "#6b4fd8", lightHover: "#5a3fc4", dark: "#a996ff", darkHover: "#bcadff" },
+  green: { get name() { return t("Verde"); }, light: "#18804a", lightHover: "#126b3d", dark: "#5ccb8e", darkHover: "#7ad7a5" },
+  orange: { get name() { return t("Âmbar"); }, light: "#b45309", lightHover: "#974407", dark: "#f3a94e", darkHover: "#f6bb70" },
+  graphite: { get name() { return t("Grafite"); }, light: "#3d4452", lightHover: "#2c323d", dark: "#c3c8d4", darkHover: "#d6dae3" },
 };
 
 let currentAccent = "cobalt";
@@ -281,12 +284,24 @@ export function applyAppearance(theme: string, accent: string) {
 // ---------------------------------------------------------------- textos
 
 export const CATEGORY_LABEL: Record<Category, string> = {
-  audio: "Áudio",
-  video: "Vídeo",
-  image: "Imagem",
-  document: "Documento",
-  sheet: "Planilha",
-  slides: "Apresentação",
+  get audio() {
+    return t("Áudio");
+  },
+  get video() {
+    return t("Vídeo");
+  },
+  get image() {
+    return t("Imagem");
+  },
+  get document() {
+    return t("Documento");
+  },
+  get sheet() {
+    return t("Planilha");
+  },
+  get slides() {
+    return t("Apresentação");
+  },
   pdf: "PDF",
 };
 
@@ -296,31 +311,31 @@ export function isAction(t: string, category: Category | null): boolean {
   return ACTIONS.has(t) || /^fit\d/.test(t) || ((category === "audio" || category === "video") && (t === "txt" || t === "srt"));
 }
 
-export function targetLabel(t: string, category: Category | null): string {
-  if (t === "trim") return "Cortar trecho";
-  if (t === "clean") return "Remover dados pessoais";
-  if (t === "compress") return "Comprimir";
-  if (t === "ocr") return "Tornar pesquisável (OCR)";
-  if (t === "merge") return "Juntar PDFs";
-  const fit = /^fit(\d+(?:\.\d+)?)$/.exec(t);
+export function targetLabel(tg: string, category: Category | null): string {
+  if (tg === "trim") return t("Cortar trecho");
+  if (tg === "clean") return t("Remover dados pessoais");
+  if (tg === "compress") return t("Comprimir");
+  if (tg === "ocr") return t("Tornar pesquisável (OCR)");
+  if (tg === "merge") return t("Juntar PDFs");
+  const fit = /^fit(\d+(?:\.\d+)?)$/.exec(tg);
   if (fit) {
     const n = fit[1];
     if (category === "video") {
-      if (n === "16") return "Caber em 16 MB (WhatsApp)";
-      if (n === "10") return "Caber em 10 MB (Discord)";
-      if (n === "25") return "Caber em 25 MB (e-mail)";
+      if (n === "16") return t("Caber em 16 MB (WhatsApp)");
+      if (n === "10") return t("Caber em 10 MB (Discord)");
+      if (n === "25") return t("Caber em 25 MB (e-mail)");
     }
-    return `Caber em ${n} MB`;
+    return t("Caber em {n} MB", { n });
   }
   if (category === "audio" || category === "video") {
-    if (t === "txt") return "Transcrever (texto)";
-    if (t === "srt") return "Legendas (SRT)";
+    if (tg === "txt") return t("Transcrever (texto)");
+    if (tg === "srt") return t("Legendas (SRT)");
   }
-  if (category === "video" && (t === "mp3" || t === "m4a")) return `${t.toUpperCase()} (só o áudio)`;
-  if (category === "video" && t === "gif") return "GIF animado";
-  if (category === "pdf" && (t === "png" || t === "jpg")) return `${t.toUpperCase()} (páginas)`;
-  if (category === "pdf" && t === "txt") return "Texto (TXT)";
-  return t.toUpperCase();
+  if (category === "video" && (tg === "mp3" || tg === "m4a")) return t("{f} (só o áudio)", { f: tg.toUpperCase() });
+  if (category === "video" && tg === "gif") return t("GIF animado");
+  if (category === "pdf" && (tg === "png" || tg === "jpg")) return t("{f} (páginas)", { f: tg.toUpperCase() });
+  if (category === "pdf" && tg === "txt") return t("Texto (TXT)");
+  return tg.toUpperCase();
 }
 
 export function formatSize(n: number): string {
@@ -332,7 +347,7 @@ export function formatSize(n: number): string {
     v /= 1024;
     i++;
   }
-  return `${v.toLocaleString("pt-BR", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${u[i]}`;
+  return `${num(v, v < 10 ? 1 : 0)} ${u[i]}`;
 }
 
 export function formatTime(s: number): string {
@@ -340,7 +355,7 @@ export function formatTime(s: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  const ss = sec.toFixed(1).padStart(4, "0").replace(".", ",");
+  const ss = sec.toFixed(1).padStart(4, "0").replace(".", decimalSep());
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
@@ -362,10 +377,10 @@ const EXT_CATEGORY: Record<string, Category> = {};
 for (const [cat, exts] of Object.entries({
   audio: "mp3 wav flac m4a aac ogg oga opus wma aiff aif amr",
   video: "mp4 mkv webm mov avi wmv flv m4v 3gp mpg mpeg ts mts gif",
-  image: "png jpg jpeg webp bmp tif tiff ico avif",
-  document: "docx doc odt rtf txt srt",
-  sheet: "xlsx xls ods csv",
-  slides: "pptx ppt odp",
+  image: "png jpg jpeg webp bmp tif tiff ico avif", // i18n-ignore
+  document: "docx doc odt rtf txt srt", // i18n-ignore
+  sheet: "xlsx xls ods csv", // i18n-ignore
+  slides: "pptx ppt odp", // i18n-ignore
   pdf: "pdf",
 })) for (const e of exts.split(" ")) EXT_CATEGORY[e] = cat as Category;
 

@@ -4,6 +4,7 @@
 use crate::formats::{self, Category};
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
+use crate::i18n;
 
 const CLASSES: &str = r"Software\Classes";
 const VERB: &str = "Converto";
@@ -21,20 +22,20 @@ fn legacy_menu_key(cat: &str) -> String {
 /// Texto de cada item do submenu.
 pub fn label(cat: Category, target: &str) -> String {
     match (cat, target) {
-        (_, "trim") => "Cortar trecho…".into(),
-        (_, "clean") => "Remover dados pessoais".into(),
-        (_, "compress") => "Comprimir".into(),
-        (_, "ocr") => "Tornar pesquisável (OCR)".into(),
-        (Category::Audio | Category::Video, "txt") => "Transcrever para texto".into(),
-        (Category::Audio | Category::Video, "srt") => "Gerar legendas (SRT)".into(),
-        (Category::Video, "fit16") => "Caber em 16 MB (WhatsApp)".into(),
-        (Category::Video, "fit10") => "Caber em 10 MB (Discord)".into(),
-        (Category::Video, "fit25") => "Caber em 25 MB (e-mail)".into(),
-        (_, t) if formats::fit_mb(t).is_some() => format!("Caber em {} MB", formats::fit_mb(t).unwrap_or(0.0)),
-        (Category::Video, "gif") => "GIF animado".into(),
-        (Category::Video, "mp3" | "m4a") => format!("{} (só o áudio)", target.to_uppercase()),
-        (Category::Pdf, "png" | "jpg") => format!("{} (uma imagem por página)", target.to_uppercase()),
-        (Category::Pdf, "txt") => "Texto (TXT)".into(),
+        (_, "trim") => i18n::t("Cortar trecho…"),
+        (_, "clean") => i18n::t("Remover dados pessoais"),
+        (_, "compress") => i18n::t("Comprimir"),
+        (_, "ocr") => i18n::t("Tornar pesquisável (OCR)"),
+        (Category::Audio | Category::Video, "txt") => i18n::t("Transcrever para texto"),
+        (Category::Audio | Category::Video, "srt") => i18n::t("Gerar legendas (SRT)"),
+        (Category::Video, "fit16") => i18n::t("Caber em 16 MB (WhatsApp)"),
+        (Category::Video, "fit10") => i18n::t("Caber em 10 MB (Discord)"),
+        (Category::Video, "fit25") => i18n::t("Caber em 25 MB (e-mail)"),
+        (_, t) if formats::fit_mb(t).is_some() => i18n::tf("Caber em {n} MB", &[("n", &formats::fit_mb(t).unwrap_or(0.0))]),
+        (Category::Video, "gif") => i18n::t("GIF animado"),
+        (Category::Video, "mp3" | "m4a") => i18n::tf("{f} (só o áudio)", &[("f", &target.to_uppercase())]),
+        (Category::Pdf, "png" | "jpg") => i18n::tf("{f} (uma imagem por página)", &[("f", &target.to_uppercase())]),
+        (Category::Pdf, "txt") => i18n::t("Texto (TXT)"),
         (_, t) => t.to_uppercase(),
     }
 }
@@ -68,15 +69,15 @@ pub fn register(exe: &str) -> std::io::Result<()> {
             item(t, &label(cat, t), format!("\"{exe}\" --to {t} \"%1\""), i == 0)?;
         }
         if cat == Category::Pdf {
-            item("merge", "Juntar os PDFs selecionados", format!("\"{exe}\" --merge \"%1\""), false)?;
-            item("edit", "Editar PDF…", format!("\"{exe}\" --edit \"%1\""), false)?;
+            item("merge", &i18n::t("Juntar os PDFs selecionados"), format!("\"{exe}\" --merge \"%1\""), false)?;
+            item("edit", &i18n::t("Editar PDF…"), format!("\"{exe}\" --edit \"%1\""), false)?;
         }
-        item("more", "Abrir no Converto…", format!("\"{exe}\" --open \"%1\""), true)?;
+        item("more", &i18n::t("Abrir no Converto…"), format!("\"{exe}\" --open \"%1\""), true)?;
 
         // Item "Converter com Converto" em cada extensão da categoria.
         for ext in cat.inputs() {
             let (k, _) = classes.create_subkey(format!(r"SystemFileAssociations\.{ext}\shell\{VERB}"))?;
-            k.set_value("MUIVerb", &"Converter com Converto")?;
+            k.set_value("MUIVerb", &i18n::t("Converter com Converto"))?;
             k.set_value("Icon", &icon)?;
             k.set_value("ExtendedSubCommandsKey", &menu_key(cat))?;
             k.set_value("MultiSelectModel", &"Player")?;
@@ -85,7 +86,7 @@ pub fn register(exe: &str) -> std::io::Result<()> {
 
     // Pastas
     let (k, _) = classes.create_subkey(format!(r"Directory\shell\{VERB}"))?;
-    k.set_value("MUIVerb", &"Converter pasta com Converto")?;
+    k.set_value("MUIVerb", &i18n::t("Converter pasta com Converto"))?;
     k.set_value("Icon", &icon)?;
     let (c, _) = k.create_subkey("command")?;
     c.set_value("", &format!("\"{exe}\" --open \"%1\""))?;
@@ -123,6 +124,21 @@ fn unregister_legacy() -> std::io::Result<()> {
     }
     let _ = classes.delete_subkey_all(format!(r"Directory\shell\{LEGACY_VERB}"));
     Ok(())
+}
+
+/// Se o menu está ligado e foi escrito em outro idioma, escreve de novo no idioma atual.
+pub fn refresh_language(exe: &str) {
+    if status(exe) != "on" {
+        return;
+    }
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let current: String = hkcu
+        .open_subkey(format!(r"{CLASSES}\Directory\shell\{VERB}"))
+        .and_then(|k| k.get_value("MUIVerb"))
+        .unwrap_or_default();
+    if current != i18n::t("Converter pasta com Converto") {
+        let _ = register(exe);
+    }
 }
 
 /// O menu está registrado apontando para este executável?

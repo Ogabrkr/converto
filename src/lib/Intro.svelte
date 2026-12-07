@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { playIntroSound } from "./sound";
   import Logo from "./Logo.svelte";
@@ -101,11 +102,11 @@
   <div class="logo" bind:this={logo}>
     <Logo size={44} />
     <div>
-      <div class="word">Converto</div>
-      <div class="tag-line">Converta arquivos no seu computador</div>
+      <div class="word">Converto</div> <!-- i18n-ignore -->
+      <div class="tag-line">{t("Converta arquivos no seu computador")}</div>
     </div>
   </div>
-  <div class="hint">Clique ou aperte qualquer tecla para pular</div>
+  <div class="hint">{t("Clique ou aperte qualquer tecla para pular")}</div>
 </div>
 
 <style>

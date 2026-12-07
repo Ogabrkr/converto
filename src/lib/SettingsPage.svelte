@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, LANGS, t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { ACCENTS, api, applyAppearance, capitalize, formatSize, type ModulesInfo, type Settings } from "./api";
@@ -15,7 +16,11 @@
 
   onMount(async () => {
     shell = await api.shellStatus();
-    mods = await api.modules();
+  });
+  // os nomes dos motores vêm do backend, no idioma atual: busca de novo quando o idioma muda
+  $effect(() => {
+    void i18n.lang;
+    api.modules().then((m) => (mods = m));
   });
 
   function save(patch: Partial<Settings>) {
@@ -28,7 +33,7 @@
   }
 
   async function chooseOutput() {
-    const d = await openDialog({ directory: true, title: "Pasta onde salvar as conversões" });
+    const d = await openDialog({ directory: true, title: t("Pasta onde salvar as conversões") });
     if (typeof d === "string") save({ output_mode: "fixed", output_dir: d });
   }
 
@@ -47,13 +52,13 @@
 
   const cores = navigator.hardwareConcurrency || 2;
   const autoN = Math.min(4, Math.max(1, Math.floor(cores / 2)));
-  const USE: Record<string, string> = {
-    ffmpeg: "Áudio, vídeo e imagens",
-    pdfium: "Ferramentas de PDF e o editor",
-    whisper: "Transcrição de áudio e vídeo",
-    model_fast: "Transcrição na qualidade rápida",
-    model_accurate: "Transcrição na qualidade precisa",
-  };
+  const USE = $derived<Record<string, string>>({
+    ffmpeg: t("Áudio, vídeo e imagens"),
+    pdfium: t("Ferramentas de PDF e o editor"),
+    whisper: t("Transcrição de áudio e vídeo"),
+    model_fast: t("Transcrição na qualidade rápida"),
+    model_accurate: t("Transcrição na qualidade precisa"),
+  });
   const pct = (key: string) => {
     const m = jobs.modules[key];
     return m && m.progress >= 0 ? Math.round(m.progress * 100) : 0;
@@ -62,26 +67,36 @@
 </script>
 
 <section class="page">
-  <h1 class="page-title">Configurações</h1>
+  <h1 class="page-title">{t("Configurações")}</h1>
 
-  <h2 class="section">Aparência</h2>
+  <h2 class="section">{t("Aparência")}</h2>
+  <div class="setting">
+    <div class="what">
+      <Icon name="globe" size={20} />
+      <div class="label"><span>{t("Idioma")}</span><small>{t("No automático, segue o idioma do Windows.")}</small></div>
+    </div>
+    <select class="pick" value={settings.lang || "auto"} aria-label={t("Idioma")} onchange={(e) => save({ lang: e.currentTarget.value })}>
+      <option value="auto">{t("Automático")}</option>
+      {#each LANGS as l}<option value={l.id} lang={l.tag}>{l.name}</option>{/each}
+    </select>
+  </div>
   <div class="setting">
     <div class="what">
       <Icon name="sparkle" size={20} />
-      <div class="label"><span>Tema</span><small>No automático, segue o modo claro ou escuro do Windows.</small></div>
+      <div class="label"><span>{t("Tema")}</span><small>{t("No automático, segue o modo claro ou escuro do Windows.")}</small></div>
     </div>
-    <div class="seg" role="radiogroup" aria-label="Tema">
-      <button role="radio" aria-checked={settings.theme === "system"} onclick={() => save({ theme: "system" })}>Automático</button>
-      <button role="radio" aria-checked={settings.theme === "light"} onclick={() => save({ theme: "light" })}>Claro</button>
-      <button role="radio" aria-checked={settings.theme === "dark"} onclick={() => save({ theme: "dark" })}>Escuro</button>
+    <div class="seg" role="radiogroup" aria-label={t("Tema")}>
+      <button role="radio" aria-checked={settings.theme === "system"} onclick={() => save({ theme: "system" })}>{t("Automático")}</button>
+      <button role="radio" aria-checked={settings.theme === "light"} onclick={() => save({ theme: "light" })}>{t("Claro")}</button>
+      <button role="radio" aria-checked={settings.theme === "dark"} onclick={() => save({ theme: "dark" })}>{t("Escuro")}</button>
     </div>
   </div>
   <div class="setting">
     <div class="what">
       <Icon name="circle" size={20} />
-      <div class="label"><span>Cor de destaque</span><small>{ACCENTS[settings.accent]?.name ?? "Cobalto"}</small></div>
+      <div class="label"><span>{t("Cor de destaque")}</span><small>{(ACCENTS[settings.accent] ?? ACCENTS.cobalt).name}</small></div>
     </div>
-    <div class="swatches" role="radiogroup" aria-label="Cor de destaque">
+    <div class="swatches" role="radiogroup" aria-label={t("Cor de destaque")}>
       {#each Object.entries(ACCENTS) as [key, a]}
         <button class="sw" role="radio" aria-checked={settings.accent === key} aria-label={a.name} title={a.name}
           style="--c:{dark ? a.dark : a.light}" onclick={() => save({ accent: key })}>
@@ -93,82 +108,82 @@
   <label class="setting">
     <div class="what">
       <Icon name="play" size={20} />
-      <div class="label"><span>Animação ao abrir</span><small>Não aparece quando você converte pelo botão direito.</small></div>
+      <div class="label"><span>{t("Animação ao abrir")}</span><small>{t("Não aparece quando você converte pelo botão direito.")}</small></div>
     </div>
     <input type="checkbox" class="toggle" checked={settings.intro} onchange={(e) => save({ intro: e.currentTarget.checked })} />
   </label>
   <label class="setting">
     <div class="what">
       <Icon name="mic" size={20} />
-      <div class="label"><span>Som da animação</span></div>
+      <div class="label"><span>{t("Som da animação")}</span></div>
     </div>
     <input type="checkbox" class="toggle" checked={settings.sound} disabled={!settings.intro} onchange={(e) => save({ sound: e.currentTarget.checked })} />
   </label>
 
-  <h2 class="section">Conversão</h2>
+  <h2 class="section">{t("Conversão")}</h2>
   <div class="setting">
     <div class="what">
       <Icon name="folder" size={20} />
       <div class="label">
-        <span>Onde salvar</span>
-        <small>{settings.output_mode === "fixed" && settings.output_dir ? settings.output_dir : "Na mesma pasta do arquivo original. O original nunca é alterado."}</small>
+        <span>{t("Onde salvar")}</span>
+        <small>{settings.output_mode === "fixed" && settings.output_dir ? settings.output_dir : t("Na mesma pasta do arquivo original. O original nunca é alterado.")}</small>
       </div>
     </div>
     <div class="inline">
       {#if settings.output_mode === "fixed"}
-        <button class="btn small subtle" onclick={() => save({ output_mode: "same", output_dir: null })}>Usar a mesma pasta</button>
+        <button class="btn small subtle" onclick={() => save({ output_mode: "same", output_dir: null })}>{t("Usar a mesma pasta")}</button>
       {/if}
-      <button class="btn small" onclick={chooseOutput}>Escolher pasta</button>
+      <button class="btn small" onclick={chooseOutput}>{t("Escolher pasta")}</button>
     </div>
   </div>
   <div class="setting">
     <div class="what">
       <Icon name="pages" size={20} />
-      <div class="label"><span>Conversões ao mesmo tempo</span><small>No automático, {autoN} por vez neste PC</small></div>
+      <div class="label"><span>{t("Conversões ao mesmo tempo")}</span><small>{t("No automático, {n} por vez neste PC", { n: autoN })}</small></div>
     </div>
     <select class="pick" value={String(settings.parallel)} onchange={(e) => save({ parallel: Number(e.currentTarget.value) })}>
-      <option value="0">Automático</option>
+      <option value="0">{t("Automático")}</option>
       {#each [1, 2, 3, 4, 6] as n}<option value={String(n)}>{n}</option>{/each}
     </select>
   </div>
 
-  <h2 class="section">Windows</h2>
+  <h2 class="section">Windows</h2> <!-- i18n-ignore -->
   <div class="setting">
     <div class="what">
       <Icon name="more" size={20} stroke={3} />
       <div class="label">
-        <span>Menu do botão direito</span>
+        <span>{t("Menu do botão direito")}</span>
         <small>
-          {#if shell === "on"}Ativo. No Windows 11 fica em “Mostrar mais opções”.
-          {:else if shell === "other"}Aponta para outra cópia do app. Ative de novo para usar esta.
-          {:else}Desativado{/if}
+          {#if shell === "on"}{t("Ativo. No Windows 11 fica em “Mostrar mais opções”.")}
+          {:else if shell === "other"}{t("Aponta para outra cópia do app. Ative de novo para usar esta.")}
+          {:else}{t("Desativado")}{/if}
         </small>
       </div>
     </div>
     <div class="inline">
       {#if shell === "on"}
-        <button class="btn small subtle" onclick={async () => (shell = await api.shellSet(false))}>Desativar</button>
+        <button class="btn small subtle" onclick={async () => (shell = await api.shellSet(false))}>{t("Desativar")}</button>
       {/if}
-      <button class="btn small" onclick={async () => (shell = await api.shellSet(true))}>{shell === "on" ? "Reparar" : "Ativar"}</button>
+      <button class="btn small" onclick={async () => (shell = await api.shellSet(true))}>{shell === "on" ? t("Reparar") : t("Ativar")}</button>
     </div>
   </div>
   <label class="setting">
     <div class="what">
       <Icon name="close" size={20} />
-      <div class="label"><span>Fechar deixa o app na bandeja</span></div>
+      <div class="label"><span>{t("Fechar deixa o app na bandeja")}</span></div>
     </div>
     <input type="checkbox" class="toggle" checked={settings.close_to_tray} onchange={(e) => save({ close_to_tray: e.currentTarget.checked })} />
   </label>
   <label class="setting">
     <div class="what">
       <Icon name="play" size={20} />
-      <div class="label"><span>Abrir com o Windows</span><small>Começa escondido na bandeja</small></div>
+      <div class="label"><span>{t("Abrir com o Windows")}</span><small>{t("Começa escondido na bandeja")}</small></div>
     </div>
     <input type="checkbox" class="toggle" checked={settings.autostart} onchange={(e) => save({ autostart: e.currentTarget.checked })} />
   </label>
 
-  <h2 class="section">Motores</h2>
-  <p class="note muted">O Converto baixa cada motor só na primeira vez que precisa dele. {used ? `Ocupando ${formatSize(used)} agora.` : ""}</p>
+  <h2 class="section">{t("Motores")}</h2>
+  <p class="note muted">{t("O Converto baixa cada motor só na primeira vez que precisa dele.")} {used ? t("Ocupando {size} agora.", { size: formatSize(used) }) : ""}</p>
   {#if mods}
     {#each mods.modules as m (m.key)}
       <div class="setting">
@@ -178,17 +193,17 @@
             <span>{capitalize(m.label.replace(/\s*\(.*\)$/, ""))}</span>
             <small>
               {USE[m.key] ?? ""} ·
-              {#if m.external}usando o que já está no PC{:else if m.installed}baixado, {formatSize(m.size)}{:else}não baixado ({formatSize(m.size)}){/if}
+              {#if m.external}{t("usando o que já está no PC")}{:else if m.installed}{t("baixado, {size}", { size: formatSize(m.size) })}{:else}{t("não baixado ({size})", { size: formatSize(m.size) })}{/if}
             </small>
           </div>
         </div>
         <div class="inline">
           {#if !m.installed}
             <button class="btn small" disabled={busy !== null} onclick={() => run(m.key, () => api.moduleDownload(m.key))}>
-              {busy === m.key ? `Baixando ${pct(m.key)}%` : "Baixar agora"}
+              {busy === m.key ? t("Baixando {n}%", { n: pct(m.key) }) : t("Baixar agora")}
             </button>
           {:else if !m.external}
-            <button class="btn small subtle" disabled={busy !== null} onclick={() => run(m.key, () => api.moduleRemove(m.key))}>Remover</button>
+            <button class="btn small subtle" disabled={busy !== null} onclick={() => run(m.key, () => api.moduleRemove(m.key))}>{t("Remover")}</button>
           {/if}
         </div>
       </div>
@@ -197,21 +212,21 @@
       <div class="what">
         <Icon name={mods.office ? "check" : "download"} size={20} />
         <div class="label">
-          <span>LibreOffice</span>
-          <small>{mods.office ? "Instalado. Word, Excel e PowerPoint para PDF e entre si." : "Necessário para converter Word, Excel e PowerPoint (cerca de 350 MB, instalado pelo Windows)."}</small>
+          <span>LibreOffice</span> <!-- i18n-ignore -->
+          <small>{mods.office ? t("Instalado. Word, Excel e PowerPoint para PDF e entre si.") : t("Necessário para converter Word, Excel e PowerPoint (cerca de 350 MB, instalado pelo Windows).")}</small>
         </div>
       </div>
       {#if !mods.office}
-        <button class="btn small" disabled={busy !== null} onclick={() => run("lo", api.installOffice)}>{busy === "lo" ? "Instalando…" : "Instalar"}</button>
+        <button class="btn small" disabled={busy !== null} onclick={() => run("lo", api.installOffice)}>{busy === "lo" ? t("Instalando…") : t("Instalar")}</button>
       {/if}
     </div>
   {:else}
-    <p class="muted">Carregando…</p>
+    <p class="muted">{t("Carregando…")}</p>
   {/if}
   {#if error}<p class="notice error"><Icon name="info" size={18} />{error}</p>{/if}
 
   <p class="about">
-    Converto 0.2 · código aberto (MIT). Motores: FFmpeg (GPL v3), PDFium (BSD), whisper.cpp (MIT) e LibreOffice (MPL 2.0).
+    {t("Converto 0.2 · código aberto (MIT). Motores: FFmpeg (GPL v3), PDFium (BSD), whisper.cpp (MIT) e LibreOffice (MPL 2.0).")}
   </p>
 </section>
 

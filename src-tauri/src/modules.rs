@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::util::hidden_command;
+use crate::i18n;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -128,7 +129,7 @@ pub struct ModuleProgress {
 #[derive(Clone, Serialize)]
 pub struct ModuleState {
     pub key: &'static str,
-    pub label: &'static str,
+    pub label: String,
     pub installed: bool,
     /// usando uma cópia já existente no PC (só FFmpeg)
     pub external: Option<String>,
@@ -194,7 +195,7 @@ pub fn info(app: &AppHandle) -> ModulesInfo {
             let found = find(app, m);
             ModuleState {
                 key: m.key(),
-                label: spec(m).label,
+                label: i18n::t(spec(m).label),
                 installed: found.is_some(),
                 external: if own { None } else { found.map(|p| p.display().to_string()) },
                 size: spec(m).size,
@@ -239,7 +240,7 @@ fn download(app: &AppHandle, m: Module) -> Result<PathBuf, String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let part = dir.join(format!("{}.download", m.key()));
     let _ = std::fs::remove_file(&part);
-    emit(app, m, 0.0, &format!("baixando o {}…", s.label));
+    emit(app, m, 0.0, &i18n::tf("baixando o {m}…", &[("m", &i18n::t(s.label))]));
 
     // curl.exe vem com o Windows 10 (1803+) e 11.
     let mut child = hidden_command("curl.exe")
@@ -248,7 +249,7 @@ fn download(app: &AppHandle, m: Module) -> Result<PathBuf, String> {
         .arg(s.url)
         .stderr(std::process::Stdio::piped())
         .spawn()
-        .map_err(|e| format!("não foi possível iniciar o download: {e}"))?;
+        .map_err(|e| i18n::tf("não foi possível iniciar o download: {e}", &[("e", &e)]))?;
     loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
             if !status.success() {
@@ -257,12 +258,12 @@ fn download(app: &AppHandle, m: Module) -> Result<PathBuf, String> {
                     let _ = st.read_to_string(&mut err);
                 }
                 let _ = std::fs::remove_file(&part);
-                return Err(format!("falha ao baixar o {} (sem internet?) {}", s.label, err.trim()));
+                return Err(i18n::tf("falha ao baixar o {m} (sem internet?) {e}", &[("m", &i18n::t(s.label)), ("e", &err.trim())]));
             }
             break;
         }
         let size = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-        emit(app, m, (size as f64 / s.size as f64).min(0.99), &format!("baixando o {}…", s.label));
+        emit(app, m, (size as f64 / s.size as f64).min(0.99), &i18n::tf("baixando o {m}…", &[("m", &i18n::t(s.label))]));
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
 
@@ -270,7 +271,7 @@ fn download(app: &AppHandle, m: Module) -> Result<PathBuf, String> {
     let hash = sha256_file(&part)?;
     if hash != s.sha256 {
         let _ = std::fs::remove_file(&part);
-        return Err("o arquivo baixado não confere (hash diferente); tente de novo".into());
+        return Err(i18n::t("o arquivo baixado não confere (hash diferente); tente de novo"));
     }
     let target = dir.join(s.file);
     match s.pack {
@@ -283,7 +284,7 @@ fn download(app: &AppHandle, m: Module) -> Result<PathBuf, String> {
                 let mut out = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
                 let mut buf = vec![0u8; 1 << 20];
                 loop {
-                    let n = dec.read(&mut buf).map_err(|e| format!("falha ao descompactar: {e}"))?;
+                    let n = dec.read(&mut buf).map_err(|e| i18n::tf("falha ao descompactar: {e}", &[("e", &e)]))?;
                     if n == 0 {
                         break;
                     }
@@ -305,10 +306,10 @@ fn download(app: &AppHandle, m: Module) -> Result<PathBuf, String> {
                 .arg("-C")
                 .arg(&dir)
                 .output()
-                .map_err(|e| format!("falha ao extrair: {e}"))?;
+                .map_err(|e| i18n::tf("falha ao extrair: {e}", &[("e", &e)]))?;
             let _ = std::fs::remove_file(&part);
             if !out.status.success() || !target.is_file() {
-                return Err(format!("falha ao extrair o {}", s.label));
+                return Err(i18n::tf("falha ao extrair o {m}", &[("m", &i18n::t(s.label))]));
             }
             prune(m, &dir);
         }
@@ -369,20 +370,20 @@ pub fn remove(app: &AppHandle, m: Module) -> Result<(), String> {
 
 /// Instala o LibreOffice pelo winget (o próprio instalador pede administrador).
 pub fn install_office(app: &AppHandle) -> Result<(), String> {
-    let _ = app.emit("module", ModuleProgress { module: "office", progress: 0.0, status: "instalando o LibreOffice pelo winget…".into() });
+    let _ = app.emit("module", ModuleProgress { module: "office", progress: 0.0, status: i18n::t("instalando o LibreOffice pelo winget…") });
     let out = hidden_command("winget")
         .args(["install", "-e", "--id", "TheDocumentFoundation.LibreOffice", "--silent",
             "--accept-source-agreements", "--accept-package-agreements"])
         .output()
-        .map_err(|_| "winget não encontrado".to_string())?;
+        .map_err(|_| i18n::t("winget não encontrado"))?;
     if find_office().is_some() {
-        let _ = app.emit("module", ModuleProgress { module: "office", progress: 1.0, status: "pronto".into() });
+        let _ = app.emit("module", ModuleProgress { module: "office", progress: 1.0, status: i18n::t("pronto") });
         Ok(())
     } else {
         let msg = String::from_utf8_lossy(&out.stdout);
         let last = msg.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
         let _ = app.emit("module", ModuleProgress { module: "office", progress: -1.0, status: last.clone() });
-        Err(if last.is_empty() { "a instalação não terminou".into() } else { last })
+        Err(if last.is_empty() { i18n::t("a instalação não terminou") } else { last })
     }
 }
 

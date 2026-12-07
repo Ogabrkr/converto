@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setLang, t } from "$lib/i18n.svelte";
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -31,13 +32,13 @@
   /** PDF aberto no editor (toma a área de conteúdo inteira) */
   let editing = $state<string | null>(null);
 
-  const nav: { id: View; label: string; icon: string }[] = [
-    { id: "convert", label: "Converter", icon: "convert" },
+  const nav = $derived<{ id: View; label: string; icon: string }[]>([
+    { id: "convert", label: t("Converter"), icon: "convert" },
     { id: "pdf", label: "PDF", icon: "pdf" },
-    { id: "transcribe", label: "Transcrever", icon: "mic" },
-    { id: "watch", label: "Pasta mágica", icon: "watch" },
-    { id: "history", label: "Histórico", icon: "history" },
-  ];
+    { id: "transcribe", label: t("Transcrever"), icon: "mic" },
+    { id: "watch", label: t("Pasta mágica"), icon: "watch" },
+    { id: "history", label: t("Histórico"), icon: "history" },
+  ]);
 
   async function openPaths(paths: string[]) {
     if (!paths.length) return;
@@ -56,8 +57,8 @@
     try {
       const r = await api.paste();
       if (r.folders.length) folders = r.folders;
-      if (r.image) toast.show("Imagem colada e salva em Imagens\\Converto");
-      else if (!r.jobs.length && !r.folders.length) toast.show("Nada para colar. Copie um arquivo ou uma imagem antes.");
+      if (r.image) toast.show(t("Imagem colada e salva em Imagens\\Converto"));
+      else if (!r.jobs.length && !r.folders.length) toast.show(t("Nada para colar. Copie um arquivo ou uma imagem antes."));
       view = "convert";
       editing = null;
     } catch (e) {
@@ -84,6 +85,7 @@
     (async () => {
       settings = await api.getSettings();
       applyAppearance(settings.theme, settings.accent);
+      setLang(settings.lang);
       await jobs.init();
       const st = await api.startup();
       if (st.edit) editing = st.edit;
@@ -104,6 +106,7 @@
       listen<Settings>("settings", (e) => {
         settings = e.payload;
         applyAppearance(e.payload.theme, e.payload.accent);
+        setLang(e.payload.lang);
       }),
       getCurrentWebview().onDragDropEvent((e) => {
         const t = e.payload.type;
@@ -135,7 +138,7 @@
 <div class="app">
   <Titlebar title={editing ? `${editing.split(/[\\/]/).pop()} · Converto` : "Converto"} />
   <div class="body">
-    <nav class="rail" aria-label="Seções">
+    <nav class="rail" aria-label={t("Seções")}>
       {#each nav as n (n.id)}
         <button class="item" class:on={view === n.id && !editing} aria-current={view === n.id && !editing ? "page" : undefined}
           disabled={!!editing} onclick={() => go(n.id)}>
@@ -148,7 +151,7 @@
         disabled={!!editing} onclick={() => go("settings")}>
         <span class="pill" aria-hidden="true"></span>
         <Icon name="settings" size={22} />
-        <span class="lbl">Ajustes</span>
+        <span class="lbl">{t("Ajustes")}</span>
       </button>
     </nav>
 

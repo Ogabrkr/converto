@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { blobUrl } from "./api";
 
@@ -31,7 +32,7 @@
   {#if url}
     <img src={url} {alt} draggable="false" style="transform: rotate({turned}deg); {sideways ? `width:${100 / ratio}%; max-width:none; max-height:none;` : ''}" />
   {:else if failed}
-    <span class="faint">sem prévia</span>
+    <span class="faint">{t("sem prévia")}</span>
   {/if}
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { save } from "@tauri-apps/plugin-dialog";
   import { api, baseName, capitalize } from "./api";
   import { withPassword } from "./ask.svelte";
@@ -78,8 +79,8 @@
   }
 
   async function run() {
-    const def = await api.suggestOutput(sources[0], sources.length > 1 ? "juntado" : "organizado", "pdf");
-    const out = await save({ title: "Salvar PDF", defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+    const def = await api.suggestOutput(sources[0], sources.length > 1 ? t("juntado") : t("organizado"), "pdf");
+    const out = await save({ title: t("Salvar PDF"), defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
     if (!out) return;
     busy = true;
     error = null;
@@ -98,13 +99,13 @@
 <svelte:window onpointermove={moveP} onpointerup={up} />
 
 {#if !pages.length}
-  <p class="lead">Arraste as páginas para mudar a ordem.</p>
+  <p class="lead">{t("Arraste as páginas para mudar a ordem.")}</p>
   <div class="space"><FilePick kind="pdf" onfiles={add} /></div>
 {:else}
   <div class="toolbar">
-    <span class="muted">{pages.length} {pages.length === 1 ? "página" : "páginas"}{sources.length > 1 ? ` de ${sources.length} PDFs` : ` · ${baseName(sources[0])}`}</span>
-    <FilePick kind="pdf" multiple compact label="Juntar outro PDF" onfiles={add} />
-    <button class="btn primary go" disabled={busy || !pages.length || !changed} onclick={run}>{busy ? "Salvando…" : "Salvar cópia"}</button>
+    <span class="muted">{pages.length === 1 ? t("1 página") : t("{n} páginas", { n: pages.length })}{sources.length > 1 ? " " + t("de {n} PDFs", { n: sources.length }) : ` · ${baseName(sources[0])}`}</span>
+    <FilePick kind="pdf" multiple compact label={t("Juntar outro PDF")} onfiles={add} />
+    <button class="btn primary go" disabled={busy || !pages.length || !changed} onclick={run}>{busy ? t("Salvando…") : t("Salvar cópia")}</button>
   </div>
 
   <div class="grid" class:dragging={dragKey != null}>
@@ -112,17 +113,17 @@
       <div class="pg" class:lifted={dragKey === p.key} class:before={overIndex === i} class:after={overIndex === pages.length && i === pages.length - 1}
         data-idx={i} role="listitem" onpointerdown={(e) => down(e, p.key)}>
         <div class="paper">
-          <Thumb ratio={p.ratio} rotate={p.rotate} alt="Página {i + 1}" load={() => api.pdfThumb(p.path, p.page, 200, passwords[p.path] ?? null)} />
+          <Thumb ratio={p.ratio} rotate={p.rotate} alt={t("Página {n}", { n: i + 1 })} load={() => api.pdfThumb(p.path, p.page, 200, passwords[p.path] ?? null)} />
           <div class="tools">
-            <button class="icon-btn small" title="Girar para a esquerda" aria-label="Girar a página {i + 1} para a esquerda" onclick={() => turn(i, -90)}><Icon name="rotateLeft" size={16} /></button>
-            <button class="icon-btn small" title="Girar para a direita" aria-label="Girar a página {i + 1} para a direita" onclick={() => turn(i, 90)}><Icon name="rotate" size={16} /></button>
-            <button class="icon-btn small" title="Apagar página" aria-label="Apagar a página {i + 1}" onclick={() => pages.splice(i, 1)}><Icon name="trash" size={16} /></button>
+            <button class="icon-btn small" title={t("Girar para a esquerda")} aria-label={t("Girar a página {n} para a esquerda", { n: i + 1 })} onclick={() => turn(i, -90)}><Icon name="rotateLeft" size={16} /></button>
+            <button class="icon-btn small" title={t("Girar para a direita")} aria-label={t("Girar a página {n} para a direita", { n: i + 1 })} onclick={() => turn(i, 90)}><Icon name="rotate" size={16} /></button>
+            <button class="icon-btn small" title={t("Apagar página")} aria-label={t("Apagar a página {n}", { n: i + 1 })} onclick={() => pages.splice(i, 1)}><Icon name="trash" size={16} /></button>
           </div>
         </div>
         <span class="num">{i + 1}{sources.length > 1 ? ` · ${baseName(p.path)}` : ""}</span>
         <span class="sr-only">
-          <button onclick={() => move(i, i - 1)}>Mover a página {i + 1} para trás</button>
-          <button onclick={() => move(i, i + 1)}>Mover a página {i + 1} para frente</button>
+          <button onclick={() => move(i, i - 1)}>{t("Mover a página {n} para trás", { n: i + 1 })}</button>
+          <button onclick={() => move(i, i + 1)}>{t("Mover a página {n} para frente", { n: i + 1 })}</button>
         </span>
       </div>
     {/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { save } from "@tauri-apps/plugin-dialog";
   import { api, baseName, capitalize, formatSize } from "./api";
   import { jobs } from "./jobs.svelte";
@@ -9,14 +10,14 @@
   type Tool = "to_images" | "to_text" | "protect" | "unlock" | "compress" | "ocr";
   let { tool }: { tool: Tool } = $props();
 
-  const LEAD: Record<Tool, string> = {
-    to_images: "As imagens vão para uma pasta nova ao lado do PDF.",
-    to_text: "Se o PDF for escaneado, use antes “Tornar pesquisável”.",
-    protect: "Guarde a senha: sem ela não tem como abrir o arquivo.",
+  const LEAD = $derived<Record<Tool, string>>({
+    to_images: t("As imagens vão para uma pasta nova ao lado do PDF."),
+    to_text: t("Se o PDF for escaneado, use antes “Tornar pesquisável”."),
+    protect: t("Guarde a senha: sem ela não tem como abrir o arquivo."),
     unlock: "",
-    compress: "Só as imagens de dentro são reduzidas; o texto continua nítido.",
-    ocr: "Depois dá para buscar, copiar e editar o texto das páginas escaneadas.",
-  };
+    compress: t("Só as imagens de dentro são reduzidas; o texto continua nítido."),
+    ocr: t("Depois dá para buscar, copiar e editar o texto das páginas escaneadas."),
+  });
 
   let path = $state<string | null>(null);
   let fmt = $state<"png" | "jpg">("png");
@@ -37,7 +38,7 @@
     done = null;
     jobId = null;
     if (tool === "unlock" && !(await api.pdfNeedsPassword(path))) {
-      error = "Este PDF já abre sem senha.";
+      error = t("Este PDF já abre sem senha.");
     }
   }
 
@@ -49,15 +50,15 @@
       const target = tool === "to_images" ? fmt : tool === "to_text" ? "txt" : tool;
       const added = await api.addPaths([path], target, true);
       jobId = added[0]?.id ?? null;
-      if (jobId == null) error = "Não deu para começar.";
+      if (jobId == null) error = t("Não deu para começar.");
       return;
     }
     if (tool === "protect" && pw !== pw2) {
-      error = "As duas senhas estão diferentes.";
+      error = t("As duas senhas estão diferentes.");
       return;
     }
-    const def = await api.suggestOutput(path, tool === "protect" ? "protegido" : "sem senha", "pdf");
-    const out = await save({ title: "Salvar PDF", defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+    const def = await api.suggestOutput(path, tool === "protect" ? t("protegido") : t("sem senha"), "pdf");
+    const out = await save({ title: t("Salvar PDF"), defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
     if (!out) return;
     busy = true;
     try {
@@ -65,7 +66,7 @@
       pw = pw2 = "";
     } catch (e) {
       const m = String(e);
-      error = m === "needs_password" ? "Senha errada." : capitalize(m);
+      error = m === "needs_password" ? t("Senha errada.") : capitalize(m);
     } finally {
       busy = false;
     }
@@ -82,14 +83,14 @@
     !!path && !busy && !(job && (job.status === "running" || job.status === "queued")) &&
       (tool === "protect" ? pw.length > 0 && pw2.length > 0 : tool === "unlock" ? pw.length > 0 && !error : true),
   );
-  const ACTION: Record<Tool, string> = {
-    to_images: "Converter",
-    to_text: "Tirar o texto",
-    protect: "Proteger e salvar",
-    unlock: "Tirar a senha e salvar",
-    compress: "Comprimir",
-    ocr: "Reconhecer o texto",
-  };
+  const ACTION = $derived<Record<Tool, string>>({
+    to_images: t("Converter"),
+    to_text: t("Tirar o texto"),
+    protect: t("Proteger e salvar"),
+    unlock: t("Tirar a senha e salvar"),
+    compress: t("Comprimir"),
+    ocr: t("Reconhecer o texto"),
+  });
 </script>
 
 {#if LEAD[tool]}<p class="lead">{LEAD[tool]}</p>{/if}
@@ -101,48 +102,48 @@
     <div class="file">
       <Icon name="pdf" size={20} />
       <span class="nm" title={path}>{baseName(path)}</span>
-      <button class="btn small subtle" onclick={reset}>Trocar</button>
+      <button class="btn small subtle" onclick={reset}>{t("Trocar")}</button>
     </div>
 
     {#if tool === "to_images"}
       <div class="opt">
-        <span>Formato das imagens</span>
-        <div class="seg" role="radiogroup" aria-label="Formato das imagens">
-          <button role="radio" aria-checked={fmt === "png"} onclick={() => (fmt = "png")}>PNG, melhor qualidade</button>
-          <button role="radio" aria-checked={fmt === "jpg"} onclick={() => (fmt = "jpg")}>JPG, arquivos menores</button>
+        <span>{t("Formato das imagens")}</span>
+        <div class="seg" role="radiogroup" aria-label={t("Formato das imagens")}>
+          <button role="radio" aria-checked={fmt === "png"} onclick={() => (fmt = "png")}>{t("PNG, melhor qualidade")}</button>
+          <button role="radio" aria-checked={fmt === "jpg"} onclick={() => (fmt = "jpg")}>{t("JPG, arquivos menores")}</button>
         </div>
       </div>
     {:else if tool === "protect" || tool === "unlock"}
       <div class="opt pwd">
         <label>
-          <span>{tool === "protect" ? "Senha nova" : "Senha atual"}</span>
+          <span>{tool === "protect" ? t("Senha nova") : t("Senha atual")}</span>
           <span class="pwrow">
             <input class="field" type={show ? "text" : "password"} bind:value={pw} autocomplete="new-password" />
-            <button type="button" class="icon-btn" aria-label={show ? "Esconder a senha" : "Mostrar a senha"} onclick={() => (show = !show)}>
+            <button type="button" class="icon-btn" aria-label={show ? t("Esconder a senha") : t("Mostrar a senha")} onclick={() => (show = !show)}>
               <Icon name={show ? "unlock" : "lock"} size={18} />
             </button>
           </span>
         </label>
         {#if tool === "protect"}
           <label>
-            <span>Repita a senha</span>
+            <span>{t("Repita a senha")}</span>
             <input class="field" type={show ? "text" : "password"} bind:value={pw2} autocomplete="new-password" />
           </label>
         {/if}
       </div>
     {:else if tool === "ocr"}
-      <p class="opt faint small">Usa o idioma do Windows (português, se estiver instalado).</p>
+      <p class="opt faint small">{t("Usa o idioma do Windows (português, se estiver instalado).")}</p>
     {/if}
 
     <div class="foot">
       {#if job && (job.status === "running" || job.status === "queued")}
         <div class="prog">
           <div class="bar" class:indet={job.progress < 0 || job.status === "queued"}><i style="width:{Math.max(0, job.progress) * 100}%"></i></div>
-          <span class="muted small">{job.note ? capitalize(job.note) : job.status === "queued" ? "Na fila" : `${Math.round(Math.max(0, job.progress) * 100)}%`}</span>
+          <span class="muted small">{job.note ? capitalize(job.note) : job.status === "queued" ? t("Na fila") : `${Math.round(Math.max(0, job.progress) * 100)}%`}</span>
         </div>
-        <button class="btn" onclick={() => api.cancel(job.id)}>Cancelar</button>
+        <button class="btn" onclick={() => api.cancel(job.id)}>{t("Cancelar")}</button>
       {:else}
-        <button class="btn primary large" disabled={!canRun} onclick={run}>{busy ? "Salvando…" : ACTION[tool]}</button>
+        <button class="btn primary large" disabled={!canRun} onclick={run}>{busy ? t("Salvando…") : ACTION[tool]}</button>
       {/if}
     </div>
   </div>
@@ -155,7 +156,7 @@
 {#if error}<p class="notice error"><Icon name="info" size={18} />{error}</p>{/if}
 {#if job?.status === "error"}
   <p class="notice error"><Icon name="info" size={18} />
-    {job.error_code === "needs_password" ? "Este PDF tem senha. Use “Tirar a senha” antes." : capitalize(job.error ?? "Não deu certo.")}
+    {job.error_code === "needs_password" ? t("Este PDF tem senha. Use “Tirar a senha” antes.") : capitalize(job.error ?? t("Não deu certo."))}
   </p>
 {/if}
 {#if job?.status === "done" && job.output}

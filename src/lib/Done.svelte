@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { api, baseName } from "./api";
   import Icon from "./Icon.svelte";
 
@@ -9,13 +10,13 @@
 <div class="done layer" role="status">
   <span class="ok"><Icon name="check" size={18} stroke={2} /></span>
   <div class="txt">
-    <b>{paths.length === 1 ? "Pronto" : `Pronto: ${paths.length} arquivos`}</b>
-    <span class="muted">{paths.length === 1 ? baseName(paths[0]) : `na pasta de ${baseName(paths[0])}`}{note ? ` · ${note}` : ""}</span>
+    <b>{paths.length === 1 ? t("Pronto") : t("Pronto: {n} arquivos", { n: paths.length })}</b>
+    <span class="muted">{paths.length === 1 ? baseName(paths[0]) : t("na pasta de {name}", { name: baseName(paths[0]) })}{note ? ` · ${note}` : ""}</span>
   </div>
   <div class="act">
-    {#if paths.length === 1}<button class="btn small" onclick={() => api.open(paths[0])}>Abrir</button>{/if}
-    <button class="btn small" onclick={() => api.reveal(paths[0])}>Mostrar na pasta</button>
-    {#if onagain}<button class="btn small subtle" onclick={onagain}>Fazer outro</button>{/if}
+    {#if paths.length === 1}<button class="btn small" onclick={() => api.open(paths[0])}>{t("Abrir")}</button>{/if}
+    <button class="btn small" onclick={() => api.reveal(paths[0])}>{t("Mostrar na pasta")}</button>
+    {#if onagain}<button class="btn small subtle" onclick={onagain}>{t("Fazer outro")}</button>{/if}
   </div>
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { api, baseName, capitalize, formatSize, type ModulesInfo, type Settings } from "./api";
@@ -11,7 +12,7 @@
   let { settings = $bindable() }: { settings: Settings } = $props();
 
   const MEDIA = ["mp3", "wav", "flac", "m4a", "aac", "ogg", "oga", "opus", "wma", "aiff", "aif", "amr", "mp4", "mkv", "webm", "mov", "avi", "wmv", "flv", "m4v", "3gp", "mpg", "mpeg", "ts", "mts"];
-  const LANGS: [string, string][] = [["pt", "Português"], ["en", "Inglês"], ["es", "Espanhol"], ["fr", "Francês"], ["de", "Alemão"], ["it", "Italiano"], ["auto", "Descobrir sozinho"]];
+  const SPOKEN = $derived<[string, string][]>([["pt", t("Português")], ["en", t("Inglês")], ["es", t("Espanhol")], ["fr", t("Francês")], ["de", t("Alemão")], ["it", t("Italiano")], ["auto", t("Descobrir sozinho")]]);
 
   let output = $state<"txt" | "srt">("txt");
   let mods = $state<ModulesInfo | null>(null);
@@ -29,14 +30,14 @@
   async function add(paths: string[]) {
     const ok = paths.filter((p) => MEDIA.includes(p.split(".").pop()?.toLowerCase() ?? ""));
     if (!ok.length) {
-      toast.show("Aqui só entram arquivos de áudio ou vídeo.");
+      toast.show(t("Aqui só entram arquivos de áudio ou vídeo."));
       return;
     }
     await api.addPaths(ok, output, true);
   }
 
   async function pick() {
-    const r = await openDialog({ multiple: true, title: "Escolher áudio ou vídeo", filters: [{ name: "Áudio e vídeo", extensions: MEDIA }] });
+    const r = await openDialog({ multiple: true, title: t("Escolher áudio ou vídeo"), filters: [{ name: t("Áudio e vídeo"), extensions: MEDIA }] });
     if (r) add(Array.isArray(r) ? r : [r]);
   }
 
@@ -53,48 +54,48 @@
 </script>
 
 <section class="page">
-  <h1 class="page-title">Transcrever</h1>
-  <p class="lead">Nada é enviado para a internet.</p>
+  <h1 class="page-title">{t("Transcrever")}</h1>
+  <p class="lead">{t("Nada é enviado para a internet.")}</p>
 
   <div class="drop" class:dragging={drop.dragging}>
     <Icon name="mic" size={30} stroke={1.25} />
-    <p>{drop.dragging ? "Pode soltar" : "Arraste áudios ou vídeos para cá"}</p>
+    <p>{drop.dragging ? t("Pode soltar") : t("Arraste áudios ou vídeos para cá")}</p>
     <div class="row">
-      <div class="seg" role="radiogroup" aria-label="Resultado">
-        <button role="radio" aria-checked={output === "txt"} onclick={() => (output = "txt")}>Texto (.txt)</button>
-        <button role="radio" aria-checked={output === "srt"} onclick={() => (output = "srt")}>Legenda (.srt)</button>
+      <div class="seg" role="radiogroup" aria-label={t("Resultado")}>
+        <button role="radio" aria-checked={output === "txt"} onclick={() => (output = "txt")}>{t("Texto (.txt)")}</button>
+        <button role="radio" aria-checked={output === "srt"} onclick={() => (output = "srt")}>{t("Legenda (.srt)")}</button>
       </div>
-      <button class="btn primary" onclick={pick}>Escolher arquivos</button>
+      <button class="btn primary" onclick={pick}>{t("Escolher arquivos")}</button>
     </div>
   </div>
 
   {#if mine.length}
-    <ul class="list layer" aria-label="Transcrições">
+    <ul class="list layer" aria-label={t("Transcrições")}>
       {#each mine as j (j.id)}
         <li class="s-{j.status}">
           <FileIcon category={j.category} ext={j.ext} size={24} />
           <div class="name">
             <span title={j.input}>{j.name}</span>
-            <small>{j.target === "srt" ? "Legenda" : "Texto"}{j.status === "done" && j.output ? ` · ${baseName(j.output)}` : ""}</small>
+            <small>{j.target === "srt" ? t("Legenda") : t("Texto")}{j.status === "done" && j.output ? ` · ${baseName(j.output)}` : ""}</small>
           </div>
           <div class="prog">
             {#if j.status === "running" || j.status === "queued"}
               <div class="bar" class:indet={j.progress < 0 || j.status === "queued"}><i style="width:{Math.max(0, j.progress) * 100}%"></i></div>
-              <span class="st">{j.note ? capitalize(j.note) : j.status === "queued" ? "Na fila" : `${Math.round(Math.max(0, j.progress) * 100)}%`}</span>
+              <span class="st">{j.note ? capitalize(j.note) : j.status === "queued" ? t("Na fila") : `${Math.round(Math.max(0, j.progress) * 100)}%`}</span>
             {:else if j.status === "error"}
-              <span class="st err-text">{capitalize(j.error ?? "falhou")}</span>
+              <span class="st err-text">{capitalize(j.error ?? t("falhou"))}</span>
             {:else if j.status === "canceled"}
-              <span class="st">Cancelado</span>
+              <span class="st">{t("Cancelado")}</span>
             {/if}
           </div>
           <div class="act">
             {#if j.status === "done" && j.output}
-              <button class="btn small" onclick={() => api.open(j.output!)}>Abrir</button>
-              <button class="btn small subtle" onclick={() => api.reveal(j.output!)}>Mostrar na pasta</button>
+              <button class="btn small" onclick={() => api.open(j.output!)}>{t("Abrir")}</button>
+              <button class="btn small subtle" onclick={() => api.reveal(j.output!)}>{t("Mostrar na pasta")}</button>
             {:else if j.status === "running" || j.status === "queued"}
-              <button class="btn small subtle" onclick={() => api.cancel(j.id)}>Cancelar</button>
+              <button class="btn small subtle" onclick={() => api.cancel(j.id)}>{t("Cancelar")}</button>
             {:else if j.status === "error" || j.status === "canceled"}
-              <button class="btn small" onclick={() => api.start([j.id])}>Tentar de novo</button>
+              <button class="btn small" onclick={() => api.start([j.id])}>{t("Tentar de novo")}</button>
             {/if}
           </div>
         </li>
@@ -102,31 +103,31 @@
     </ul>
   {/if}
 
-  <h2 class="section">Ajustes da transcrição</h2>
+  <h2 class="section">{t("Ajustes da transcrição")}</h2>
   <div class="setting">
     <div class="what">
       <Icon name="sparkle" size={20} />
       <div class="label">
-        <span>Qualidade</span>
-        <small>{settings.whisper_model === "accurate" ? "Erra menos, mas demora mais. Bom para gravações com barulho." : "Rápido e bom para a maioria dos áudios."}</small>
+        <span>{t("Qualidade")}</span>
+        <small>{settings.whisper_model === "accurate" ? t("Erra menos, mas demora mais. Bom para gravações com barulho.") : t("Rápido e bom para a maioria dos áudios.")}</small>
       </div>
     </div>
-    <div class="seg" role="radiogroup" aria-label="Qualidade">
-      <button role="radio" aria-checked={settings.whisper_model !== "accurate"} onclick={() => save({ whisper_model: "fast" })}>Rápida</button>
-      <button role="radio" aria-checked={settings.whisper_model === "accurate"} onclick={() => save({ whisper_model: "accurate" })}>Precisa</button>
+    <div class="seg" role="radiogroup" aria-label={t("Qualidade")}>
+      <button role="radio" aria-checked={settings.whisper_model !== "accurate"} onclick={() => save({ whisper_model: "fast" })}>{t("Rápida")}</button>
+      <button role="radio" aria-checked={settings.whisper_model === "accurate"} onclick={() => save({ whisper_model: "accurate" })}>{t("Precisa")}</button>
     </div>
   </div>
   <div class="setting">
     <div class="what">
       <Icon name="text" size={20} />
-      <div class="label"><span>Idioma falado</span></div>
+      <div class="label"><span>{t("Idioma falado")}</span></div>
     </div>
     <select class="pick" value={settings.whisper_lang || "auto"} onchange={(e) => save({ whisper_lang: e.currentTarget.value })}>
-      {#each LANGS as [v, n]}<option value={v}>{n}</option>{/each}
+      {#each SPOKEN as [v, n]}<option value={v}>{n}</option>{/each}
     </select>
   </div>
   {#if mods && missing > 0}
-    <p class="note faint">Na primeira transcrição o app baixa o motor e o modelo de voz ({formatSize(missing)}). Depois funciona sem internet.</p>
+    <p class="note faint">{t("Na primeira transcrição o app baixa o motor e o modelo de voz ({size}). Depois funciona sem internet.", { size: formatSize(missing) })}</p>
   {/if}
 </section>
 

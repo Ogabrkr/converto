@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { api, formatTime, parseTime } from "./api";
@@ -77,7 +78,7 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    if (e.key === "Escape") onclose();
+    if (e.key === "Escape") onclose(); // i18n-ignore
   }
 
   const pct = (t: number) => (duration ? (t / duration) * 100 : 0);
@@ -88,13 +89,13 @@
 <div class="scrim" role="presentation" onclick={onclose}></div>
 <div class="dialog trim" role="dialog" aria-modal="true" aria-labelledby="trim-title">
   <div class="d-body">
-    <h2 id="trim-title">Cortar trecho</h2>
+    <h2 id="trim-title">{t("Cortar trecho")}</h2>
     <p class="d-sub">{job?.name}</p>
 
     {#if error}
       <p class="notice error"><Icon name="info" size={18} />{error}</p>
     {:else if duration == null}
-      <p class="muted loading">Lendo o arquivo…</p>
+      <p class="muted loading">{t("Lendo o arquivo…")}</p>
     {:else}
       {#if job && playable}
         <div class="preview" class:audio={!hasVideo}>
@@ -114,42 +115,42 @@
       <div class="track" style="--a:{pct(start)}%; --b:{pct(end)}%">
         <div class="sel"></div>
         {#if playing}<div class="head" style="left:{pct(now)}%"></div>{/if}
-        <input type="range" class="r r-start" min="0" max={duration} step="0.1" bind:value={start} aria-label="Início"
+        <input type="range" class="r r-start" min="0" max={duration} step="0.1" bind:value={start} aria-label={t("Início")}
           oninput={() => { if (start > end - 0.1) start = end - 0.1; sync(); if (media) media.currentTime = start; }} />
-        <input type="range" class="r r-end" min="0" max={duration} step="0.1" bind:value={end} aria-label="Fim"
+        <input type="range" class="r r-end" min="0" max={duration} step="0.1" bind:value={end} aria-label={t("Fim")}
           oninput={() => { if (end < start + 0.1) end = start + 0.1; sync(); if (media) media.currentTime = end; }} />
       </div>
       <div class="scale"><span>0:00</span><span>{formatTime(duration)}</span></div>
 
       <div class="times">
         <label>
-          <span>Início</span>
+          <span>{t("Início")}</span>
           <input class="field" bind:value={startText} onchange={() => commitText("start")} />
-          {#if media && playable}<button class="btn small subtle" onclick={() => setFromPlayhead("start")}>Usar posição atual</button>{/if}
+          {#if media && playable}<button class="btn small subtle" onclick={() => setFromPlayhead("start")}>{t("Usar posição atual")}</button>{/if}
         </label>
         <label>
-          <span>Fim</span>
+          <span>{t("Fim")}</span>
           <input class="field" bind:value={endText} onchange={() => commitText("end")} />
-          {#if media && playable}<button class="btn small subtle" onclick={() => setFromPlayhead("end")}>Usar posição atual</button>{/if}
+          {#if media && playable}<button class="btn small subtle" onclick={() => setFromPlayhead("end")}>{t("Usar posição atual")}</button>{/if}
         </label>
         <div class="len">
-          <span>Duração</span>
+          <span>{t("Duração")}</span>
           <b>{formatTime(end - start)}</b>
         </div>
       </div>
 
       {#if media && playable}
         <button class="btn play" onclick={playSegment}>
-          <Icon name={playing ? "pause" : "play"} size={16} />{playing ? "Pausar" : "Ouvir o trecho"}
+          <Icon name={playing ? "pause" : "play"} size={16} />{playing ? t("Pausar") : t("Ouvir o trecho")}
         </button>
       {:else if !playable}
-        <p class="faint small">Este formato não tem prévia aqui, mas o corte funciona normalmente.</p>
+        <p class="faint small">{t("Este formato não tem prévia aqui, mas o corte funciona normalmente.")}</p>
       {/if}
     {/if}
   </div>
   <div class="d-foot">
-    <button class="btn" onclick={onclose}>Cancelar</button>
-    <button class="btn primary" disabled={duration == null || !!error} onclick={save}>Usar este trecho</button>
+    <button class="btn" onclick={onclose}>{t("Cancelar")}</button>
+    <button class="btn primary" disabled={duration == null || !!error} onclick={save}>{t("Usar este trecho")}</button>
   </div>
 </div>
 

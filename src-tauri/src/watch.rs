@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager};
 use crate::formats;
 use crate::queue::{JobOpts, Queue};
 use crate::store::{read_state, write_state, Store, WatchRule};
+use crate::i18n;
 
 pub const OUT_DIR: &str = "Convertidos";
 pub const ORIG_DIR: &str = "Originais";
@@ -74,8 +75,8 @@ pub fn start(app: AppHandle) {
                     changed = true;
                     let folder = Path::new(&rule.folder);
                     let opts = JobOpts {
-                        out_dir: Some(folder.join(OUT_DIR).display().to_string()),
-                        move_to: rule.move_originals.then(|| folder.join(ORIG_DIR).display().to_string()),
+                        out_dir: Some(folder.join(i18n::t(OUT_DIR)).display().to_string()),
+                        move_to: rule.move_originals.then(|| folder.join(i18n::t(ORIG_DIR)).display().to_string()),
                     };
                     let q = app.state::<Arc<Queue>>();
                     q.add_with(&app, &[f.display().to_string()], Some(&rule.target), true, "watch", opts);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { save } from "@tauri-apps/plugin-dialog";
   import { api, baseName, capitalize, type PageRef } from "./api";
   import { withPassword } from "./ask.svelte";
@@ -45,8 +46,8 @@
 
   async function run() {
     const first = items[0].path;
-    const def = await api.suggestOutput(first, kind === "pdf" ? "juntado" : "", "pdf");
-    const out = await save({ title: "Salvar PDF", defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+    const def = await api.suggestOutput(first, kind === "pdf" ? t("juntado") : "", "pdf");
+    const out = await save({ title: t("Salvar PDF"), defaultPath: def, filters: [{ name: "PDF", extensions: ["pdf"] }] });
     if (!out) return;
     busy = true;
     error = null;
@@ -69,7 +70,7 @@
   const total = $derived(items.reduce((a, i) => a + i.pages, 0));
 </script>
 
-{#if kind === "image"}<p class="lead">Cada imagem vira uma página A4.</p>{/if}
+{#if kind === "image"}<p class="lead">{t("Cada imagem vira uma página A4.")}</p>{/if}
 
 {#if !items.length}
   <div class="space"><FilePick {kind} multiple onfiles={add} /></div>
@@ -87,24 +88,24 @@
         </div>
         <div class="name">
           <span title={it.path}>{baseName(it.path)}</span>
-          {#if kind === "pdf"}<small>{it.pages} {it.pages === 1 ? "página" : "páginas"}</small>{/if}
+          {#if kind === "pdf"}<small>{it.pages === 1 ? t("1 página") : t("{n} páginas", { n: it.pages })}</small>{/if}
         </div>
         <div class="act">
-          <button class="icon-btn small" aria-label="Subir" title="Subir" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="up" size={16} /></button>
-          <button class="icon-btn small" aria-label="Descer" title="Descer" disabled={i === items.length - 1} onclick={() => move(i, 1)}><Icon name="down" size={16} /></button>
-          <button class="icon-btn small" aria-label="Tirar {baseName(it.path)}" title="Tirar da lista" onclick={() => items.splice(i, 1)}><Icon name="close" size={14} /></button>
+          <button class="icon-btn small" aria-label={t("Subir")} title={t("Subir")} disabled={i === 0} onclick={() => move(i, -1)}><Icon name="up" size={16} /></button>
+          <button class="icon-btn small" aria-label={t("Descer")} title={t("Descer")} disabled={i === items.length - 1} onclick={() => move(i, 1)}><Icon name="down" size={16} /></button>
+          <button class="icon-btn small" aria-label={t("Tirar {name} da lista", { name: baseName(it.path) })} title={t("Tirar da lista")} onclick={() => items.splice(i, 1)}><Icon name="close" size={14} /></button>
         </div>
       </li>
     {/each}
   </ul>
   <div class="bar-row">
     <FilePick {kind} multiple compact onfiles={add} />
-    <span class="muted">{items.length} {items.length === 1 ? "arquivo" : "arquivos"}{kind === "pdf" ? `, ${total} páginas` : ""}</span>
+    <span class="muted">{items.length === 1 ? t("1 arquivo") : t("{n} arquivos", { n: items.length })}{kind === "pdf" ? ", " + t("{n} páginas", { n: total }) : ""}</span>
     <button class="btn primary large go" disabled={busy || (kind === "pdf" && items.length < 2)} onclick={run}>
-      {busy ? "Montando…" : kind === "pdf" ? "Juntar e salvar" : "Criar PDF"}
+      {busy ? t("Montando…") : kind === "pdf" ? t("Juntar e salvar") : t("Criar PDF")}
     </button>
   </div>
-  {#if kind === "pdf" && items.length < 2}<p class="faint hint">Adicione pelo menos mais um PDF.</p>{/if}
+  {#if kind === "pdf" && items.length < 2}<p class="faint hint">{t("Adicione pelo menos mais um PDF.")}</p>{/if}
 {/if}
 
 {#if error}<p class="notice error"><Icon name="info" size={18} />{error}</p>{/if}

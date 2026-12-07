@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import { onMount } from "svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { api, CATEGORY_LABEL, capitalize, formatSize, formatTime, isAction, targetLabel, type Category, type Job } from "./api";
@@ -33,7 +34,7 @@
   }
 
   async function pickFiles() {
-    const r = await openDialog({ multiple: true, title: "Escolher arquivos para converter" });
+    const r = await openDialog({ multiple: true, title: t("Escolher arquivos para converter") });
     if (r) handlePaths(Array.isArray(r) ? r : [r]);
   }
 
@@ -67,13 +68,13 @@
   function statusText(j: Job): string {
     switch (j.status) {
       case "pending":
-        if (j.target === "trim") return j.trim ? `${formatTime(j.trim[0])} até ${formatTime(j.trim[1])}` : "Escolha o trecho";
+        if (j.target === "trim") return j.trim ? t("{a} até {b}", { a: formatTime(j.trim[0]), b: formatTime(j.trim[1]) }) : t("Escolha o trecho");
         return "";
-      case "queued": return "Na fila";
-      case "running": return j.note ? capitalize(j.note) : j.progress >= 0 ? `${Math.round(j.progress * 100)}%` : "Convertendo…";
-      case "done": return "Pronto";
-      case "error": return capitalize(j.error ?? "falhou");
-      case "canceled": return "Cancelado";
+      case "queued": return t("Na fila");
+      case "running": return j.note ? capitalize(j.note) : j.progress >= 0 ? `${Math.round(j.progress * 100)}%` : t("Convertendo…");
+      case "done": return t("Pronto");
+      case "error": return capitalize(j.error ?? t("falhou"));
+      case "canceled": return t("Cancelado");
     }
   }
 
@@ -88,24 +89,24 @@
 {#snippet options(targets: string[], cat: Category | null)}
   {@const s = split(targets, cat)}
   {#if s.formats.length}
-    <optgroup label="Converter para">
-      {#each s.formats as t}<option value={t}>{targetLabel(t, cat)}</option>{/each}
+    <optgroup label={t("Converter para")}>
+      {#each s.formats as tg}<option value={tg}>{targetLabel(tg, cat)}</option>{/each}
     </optgroup>
   {/if}
   {#if s.actions.length}
-    <optgroup label="Outras ações">
-      {#each s.actions as t}<option value={t}>{targetLabel(t, cat)}</option>{/each}
+    <optgroup label={t("Outras ações")}>
+      {#each s.actions as tg}<option value={tg}>{targetLabel(tg, cat)}</option>{/each}
     </optgroup>
   {/if}
 {/snippet}
 
 <section class="conv">
   <header class="head">
-    <h1 class="page-title">Converter</h1>
+    <h1 class="page-title">{t("Converter")}</h1>
     {#if compact}
       <div class="head-actions">
-        <button class="btn" onclick={pickFiles}><Icon name="plus" size={16} />Adicionar arquivos</button>
-        <button class="btn subtle" onclick={pickFolder}><Icon name="folder" size={16} />Pasta</button>
+        <button class="btn" onclick={pickFiles}><Icon name="plus" size={16} />{t("Adicionar arquivos")}</button>
+        <button class="btn subtle" onclick={pickFolder}><Icon name="folder" size={16} />{t("Pasta")}</button>
       </div>
     {/if}
   </header>
@@ -123,19 +124,19 @@
         </svg>
         <span class="scanline"></span>
       </div>
-      <h2>{drop.dragging ? "Pode soltar" : "Arraste arquivos ou pastas para cá"}</h2>
-      <p class="hint">Áudio, vídeo, imagem, PDF e documentos do Office. Tudo é convertido neste computador, nada vai para a internet.</p>
+      <h2>{drop.dragging ? t("Pode soltar") : t("Arraste arquivos ou pastas para cá")}</h2>
+      <p class="hint">{t("Áudio, vídeo, imagem, PDF e documentos do Office. Tudo é convertido neste computador, nada vai para a internet.")}</p>
       <div class="pick">
-        <button class="btn primary large" onclick={pickFiles}>Escolher arquivos</button>
-        <button class="btn large" onclick={pickFolder}>Escolher pasta</button>
+        <button class="btn primary large" onclick={pickFiles}>{t("Escolher arquivos")}</button>
+        <button class="btn large" onclick={pickFolder}>{t("Escolher pasta")}</button>
       </div>
-      <p class="paste">Dá para colar com <kbd>Ctrl</kbd> + <kbd>V</kbd></p>
+      <p class="paste">{t("Dá para colar com")} <kbd>Ctrl</kbd> + <kbd>V</kbd></p> <!-- i18n-ignore -->
     </div>
   {:else}
     <div class="strip" class:dragging={drop.dragging}>
       <span class="scanline" aria-hidden="true"></span>
       <Icon name="download" size={18} />
-      <span>{drop.dragging ? "Pode soltar" : "Arraste mais arquivos para cá ou cole com Ctrl + V"}</span>
+      <span>{drop.dragging ? t("Pode soltar") : t("Arraste mais arquivos para cá ou cole com Ctrl + V")}</span>
     </div>
   {/if}
 
@@ -155,34 +156,34 @@
             <span>{CATEGORY_LABEL[g.category]} <b>{g.list.length}</b></span>
             <Icon name="chevronRight" size={14} />
             <select class="pick" value={g.current} onchange={(e) => setGroup(g.category, e.currentTarget.value)}>
-              {#if !g.current}<option value="" disabled>Vários formatos</option>{/if}
+              {#if !g.current}<option value="" disabled>{t("Vários formatos")}</option>{/if}
               {@render options(g.common, g.category)}
             </select>
           </label>
         {/each}
       </div>
       <button class="btn primary large go" disabled={!ready.length} onclick={() => api.start()}>
-        Converter {ready.length || ""} {ready.length === 1 ? "arquivo" : "arquivos"}
+        {ready.length === 1 ? t("Converter 1 arquivo") : ready.length ? t("Converter {n} arquivos", { n: ready.length }) : t("Converter arquivos")}
       </button>
     </div>
     {#if needTrim.length}
       <p class="trim-note">
         <Icon name="scissors" size={16} />
-        {needTrim.length === 1 ? "Falta escolher o trecho de 1 arquivo." : `Falta escolher o trecho de ${needTrim.length} arquivos.`}
-        <button class="btn small" onclick={() => ontrim(needTrim[0].id)}>Escolher trecho</button>
+        {needTrim.length === 1 ? t("Falta escolher o trecho de 1 arquivo.") : t("Falta escolher o trecho de {n} arquivos.", { n: needTrim.length })}
+        <button class="btn small" onclick={() => ontrim(needTrim[0].id)}>{t("Escolher trecho")}</button>
       </p>
     {/if}
   {/if}
 
   {#if compact}
-    <ul class="queue layer" aria-label="Arquivos">
+    <ul class="queue layer" aria-label={t("Arquivos")}>
       {#each jobs.list as j (j.id)}
         <li class="row s-{j.status}">
           <FileIcon category={j.category} ext={j.ext} size={26} />
           <div class="name">
             <span class="file" title={j.input}>{j.name}</span>
             <span class="meta">
-              {j.inputs.length > 1 ? `${j.inputs.length} arquivos · ` : ""}{formatSize(j.size)}
+              {j.inputs.length > 1 ? t("{n} arquivos", { n: j.inputs.length }) + " · " : ""}{formatSize(j.size)}
               {#if j.status === "done" && j.size_out}
                 <span class="delta"> → {formatSize(j.size_out)}</span>
               {/if}
@@ -191,7 +192,7 @@
 
           <div class="to">
             {#if j.status === "pending" && j.targets.length}
-              <select class="pick" value={j.target} aria-label="O que fazer com {j.name}" onchange={(e) => setOne(j, e.currentTarget.value)}>
+              <select class="pick" value={j.target} aria-label={t("O que fazer com {name}", { name: j.name })} onchange={(e) => setOne(j, e.currentTarget.value)}>
                 {@render options(j.targets, j.category)}
               </select>
             {:else if j.target}
@@ -213,19 +214,19 @@
 
           <div class="act">
             {#if j.status === "pending" && j.target === "trim"}
-              <button class="btn small" onclick={() => ontrim(j.id)}>{j.trim ? "Mudar trecho" : "Escolher trecho"}</button>
+              <button class="btn small" onclick={() => ontrim(j.id)}>{j.trim ? t("Mudar trecho") : t("Escolher trecho")}</button>
             {:else if j.status === "done" && j.output}
-              <button class="btn small" onclick={() => api.open(j.output!)}>Abrir</button>
-              <button class="btn small subtle" onclick={() => api.reveal(j.output!)}>Mostrar na pasta</button>
+              <button class="btn small" onclick={() => api.open(j.output!)}>{t("Abrir")}</button>
+              <button class="btn small subtle" onclick={() => api.reveal(j.output!)}>{t("Mostrar na pasta")}</button>
             {:else if j.error_code === "needs_office"}
-              <button class="btn small" disabled={officeBusy} onclick={installOffice}>{officeBusy ? "Instalando…" : "Instalar LibreOffice"}</button>
+              <button class="btn small" disabled={officeBusy} onclick={installOffice}>{officeBusy ? t("Instalando…") : t("Instalar LibreOffice")}</button>
             {:else if j.status === "error" || j.status === "canceled"}
-              {#if j.targets.length}<button class="btn small" onclick={() => api.start([j.id])}>Tentar de novo</button>{/if}
+              {#if j.targets.length}<button class="btn small" onclick={() => api.start([j.id])}>{t("Tentar de novo")}</button>{/if}
             {:else if j.status === "running" || j.status === "queued"}
-              <button class="btn small subtle" onclick={() => api.cancel(j.id)}>Cancelar</button>
+              <button class="btn small subtle" onclick={() => api.cancel(j.id)}>{t("Cancelar")}</button>
             {/if}
             {#if j.status !== "running" && j.status !== "queued"}
-              <button class="icon-btn small" aria-label="Tirar {j.name} da lista" title="Tirar da lista" onclick={() => api.remove(j.id)}>
+              <button class="icon-btn small" aria-label={t("Tirar {name} da lista", { name: j.name })} title={t("Tirar da lista")} onclick={() => api.remove(j.id)}>
                 <Icon name="close" size={14} />
               </button>
             {/if}
@@ -235,7 +236,7 @@
     </ul>
     {#if jobs.finished.length}
       <div class="foot">
-        <button class="btn subtle small" onclick={() => api.clearFinished()}>Limpar concluídos</button>
+        <button class="btn subtle small" onclick={() => api.clearFinished()}>{t("Limpar concluídos")}</button>
       </div>
     {/if}
   {/if}
@@ -314,7 +315,7 @@
   .queue { list-style: none; overflow-y: auto; flex: 1; min-height: 0; padding: 4px; }
   .row {
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr) 210px minmax(120px, 200px) 236px;
+    grid-template-columns: 26px minmax(0, 1fr) 240px minmax(120px, 200px) 236px;
     align-items: center;
     gap: 14px;
     padding: 8px 10px;
