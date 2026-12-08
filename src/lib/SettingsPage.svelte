@@ -1,6 +1,7 @@
 <script lang="ts">
   import { i18n, LANGS, t } from "./i18n.svelte";
   import { onMount } from "svelte";
+  import { version } from "../../package.json";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { ACCENTS, api, applyAppearance, capitalize, formatSize, type ModulesInfo, type Settings } from "./api";
   import { jobs } from "./jobs.svelte";
@@ -226,7 +227,7 @@
   {#if error}<p class="notice error"><Icon name="info" size={18} />{error}</p>{/if}
 
   <p class="about">
-    {t("Converto 0.2 · código aberto (MIT). Motores: FFmpeg (GPL v3), PDFium (BSD), whisper.cpp (MIT) e LibreOffice (MPL 2.0).")}
+    {t("Converto {v} · código aberto (MIT). Motores: FFmpeg (GPL v3), PDFium (BSD), whisper.cpp (MIT) e LibreOffice (MPL 2.0).", { v: version })}
   </p>
 </section>
 
